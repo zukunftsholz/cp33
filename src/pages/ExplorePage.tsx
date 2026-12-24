@@ -482,6 +482,7 @@ export default function ExplorePage() {
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
           <input
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
@@ -490,14 +491,14 @@ export default function ExplorePage() {
                 : "搜摊位号、社团、展商或 IP"
             }
             aria-label="搜索摊位、巡礼专区、社团、企业展位"
-            className="h-11 w-full rounded-full bg-surface-container-high pl-10 pr-9 text-[15px] font-semibold text-on-surface outline-none placeholder:text-on-surface-variant/70 focus-visible:ring-2 focus-visible:ring-primary sm:text-[13.5px]"
+            className="h-11 w-full rounded-full bg-surface-container-high pl-10 pr-10 text-[16px] font-semibold text-on-surface outline-none placeholder:text-on-surface-variant/70 focus-visible:ring-2 focus-visible:ring-primary sm:text-[13.5px]"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="清空搜索"
-              className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-on-surface-variant"
+              className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-on-surface-variant"
             >
               <X className="size-4" />
             </button>
@@ -541,7 +542,7 @@ export default function ExplorePage() {
                 aria-pressed={hallFilter === c.id}
                 onClick={() => setHallFilter(c.id)}
                 className={cn(
-                  "state-layer h-6.5 rounded-full px-2 text-[10.5px] font-bold transition-colors",
+                  "state-layer relative h-7 rounded-full px-2.5 text-[12px] font-bold transition-colors",
                   hallFilter === c.id
                     ? "bg-secondary-container text-on-secondary-container"
                     : "bg-surface-container-high text-on-surface-variant"
@@ -555,28 +556,28 @@ export default function ExplorePage() {
               aria-pressed={onlyStamp}
               onClick={() => setOnlyStamp((v) => !v)}
               className={cn(
-                "state-layer inline-flex h-6.5 items-center gap-0.5 rounded-full px-2 text-[10.5px] font-bold",
+                "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[12px] font-bold",
                 onlyStamp ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
               )}
             >
-              <Stamp className="size-2.5" /> ★
+              <Stamp className="size-3" /> ★
             </button>
             <button
               type="button"
               aria-pressed={onlyAlipay}
               onClick={() => setOnlyAlipay((v) => !v)}
               className={cn(
-                "state-layer inline-flex h-6.5 items-center gap-0.5 rounded-full px-2 text-[10.5px] font-bold",
+                "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[12px] font-bold",
                 onlyAlipay ? "bg-secondary text-on-secondary" : "bg-surface-container-high text-on-surface-variant"
               )}
             >
-              <Zap className="size-2.5" /> 支
+              <Zap className="size-3" /> 支
             </button>
           </div>
         )}
 
         {tab === "tours" && (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {TOUR_HALL_CHIPS.map((c) => (
               <button
                 key={c.id}
@@ -584,7 +585,7 @@ export default function ExplorePage() {
                 aria-pressed={tourHall === c.id}
                 onClick={() => setTourHall(c.id)}
                 className={cn(
-                  "state-layer h-6.5 rounded-full px-2 text-[10.5px] font-bold transition-colors",
+                  "state-layer h-7 rounded-full px-2.5 text-[12px] font-bold transition-colors",
                   tourHall === c.id
                     ? "bg-secondary-container text-on-secondary-container"
                     : "bg-surface-container-high text-on-surface-variant"
@@ -597,7 +598,7 @@ export default function ExplorePage() {
         )}
 
         {tab === "enterprise" && (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {ENT_HALL_CHIPS.map((c) => (
               <button
                 key={c.id}
@@ -605,7 +606,7 @@ export default function ExplorePage() {
                 aria-pressed={entFilter === c.id}
                 onClick={() => setEntFilter(c.id)}
                 className={cn(
-                  "state-layer h-6.5 rounded-full px-2 text-[10.5px] font-bold",
+                  "state-layer h-7 rounded-full px-2.5 text-[12px] font-bold",
                   entFilter === c.id ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-on-surface-variant"
                 )}
               >
@@ -617,17 +618,17 @@ export default function ExplorePage() {
               aria-pressed={entOnlyStamp}
               onClick={() => setEntOnlyStamp((v) => !v)}
               className={cn(
-                "state-layer inline-flex h-6.5 items-center gap-0.5 rounded-full px-2 text-[10.5px] font-bold",
+                "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[12px] font-bold",
                 entOnlyStamp ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
               )}
             >
-              <Stamp className="size-2.5" /> 集章
+              <Stamp className="size-3" /> 集章
             </button>
           </div>
         )}
 
         {tab === "curated" && (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {CURATED_FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -635,7 +636,7 @@ export default function ExplorePage() {
                 aria-pressed={curFilter === f.id}
                 onClick={() => setCurFilter(f.id)}
                 className={cn(
-                  "state-layer h-6.5 rounded-full px-2 text-[10.5px] font-bold",
+                  "state-layer h-7 rounded-full px-2.5 text-[12px] font-bold",
                   curFilter === f.id ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-on-surface-variant"
                 )}
               >
@@ -704,10 +705,10 @@ export default function ExplorePage() {
             </div>
           )}
 
-          <div className="flex items-center justify-between px-0.5 text-[11px] font-bold text-on-surface-variant">
+          <div className="flex items-center justify-between px-0.5 text-[12px] font-bold text-on-surface-variant">
             <span>命中 <strong className="tabular text-on-surface">{circleResults.length.toLocaleString()}</strong> 摊</span>
-            <button type="button" onClick={openAdd} className="inline-flex items-center gap-0.5 text-primary hover:underline">
-              <Plus className="size-3" /> 手动加摊
+            <button type="button" onClick={openAdd} className="inline-flex min-h-8 items-center gap-0.5 text-primary hover:underline">
+              <Plus className="size-3.5" /> 手动加摊
             </button>
           </div>
           {!circlePack ? (

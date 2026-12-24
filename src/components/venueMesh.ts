@@ -408,12 +408,7 @@ export function campusMesh(c: Palette, cut: boolean) {
     b.solid(a.polygon, 32, 34, c.metal, c.edge);
   }
   for (const { polygon } of ARCADES) {
-    if (cut) {
-      b.path(loop(polygon), 0.78, 0.69, c.lane);
-      continue;
-    }
-    b.solid(polygon, 14, 19, c.glass, c.metal);
-    for (const p of polygon.slice(1, -1)) canopyPost(b, p, 1.25, 14, c.edge);
+    b.solid(polygon, 0.5, cut ? 9 : 19, c.edge, c.roof);
   }
   for (const { polygon } of ENTRANCE_HALLS) {
     if (cut) {

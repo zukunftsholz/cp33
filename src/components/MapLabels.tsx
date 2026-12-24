@@ -113,6 +113,8 @@ export function MapLabels({
     if (!Number.isFinite(x + y) || x < -4 || y < -4 || x > width + 4 || y > height + 4) return;
     function fits(cx: number, cy: number) {
       if (cx - w / 2 < 1 || cy - h / 2 < 1 || cx + w / 2 > width - 1 || cy + h / 2 > height - 1) return false;
+      if (!compact && small && cy + h / 2 > height - 118 && cx + w / 2 > width - 64)
+        return false;
       if (!compact && small && cy + h / 2 > height - 54 && (spatial ? cx + w / 2 > width - 132 : true))
         return false;
       if (!compact && !small && cx + w / 2 > width - 60 && cy + h / 2 > height - 132) return false;
@@ -325,7 +327,7 @@ export function MapLabels({
               ? { x: 320, y: 924 }
               : ex.id === "north-3-nh"
                 ? { x: 502, y: 304 }
-                : { x: 758, y: 666 };
+                : { x: 826, y: 656 };
         const text = showAll ? exitFull[ex.id] : exitBrief[ex.id];
         put(
           {
@@ -347,7 +349,7 @@ export function MapLabels({
               ex.transit +
               (isActive ? " · 当前返程出口" : "")
           },
-          36
+          ex.id === "east-1-8" ? 24 : 36
         );
       }
     }
@@ -382,7 +384,19 @@ export function MapLabels({
       },
       34
     );
-    put({ key: "m2", kind: "metro", ...project({ x: 137, y: 580 }), text: "2号线", size: 10, w: 39, h: 16, title: "2 号线国家会展中心站（非终点站，勿坐过站）" }, 34);
+    put(
+      {
+        key: "m2",
+        kind: "metro",
+        ...project({ x: 86, y: 576 }),
+        text: "2号线",
+        size: small ? 10 : 10.5,
+        w: 42,
+        h: 17,
+        title: "2 号线国家会展中心站（非终点站，勿坐过站）"
+      },
+      small ? 14 : 26
+    );
     for (const m of METRO_EXITS) {
       if (scale > 0.65 || m.role === "exit")
         put(

@@ -847,6 +847,15 @@ export function ZoneLabelsSvgLayer({
         const hy = (hallPt.y - top) * scale;
         if (Math.abs(sx - hx) < w / 2 + 28 && Math.abs(sy - hy) < h / 2 + 16) continue;
       }
+      // Keep clear of 2号线 / 起·2号线 badges on compact overview screens
+      if (overview) {
+        const m2x = (86 - left) * scale;
+        const m2y = (576 - top) * scale;
+        if (Math.abs(sx - m2x) < w / 2 + 24 && Math.abs(sy - m2y) < h / 2 + 12) continue;
+        const ox = (137 - left) * scale;
+        const oy = (635 - top) * scale;
+        if (Math.abs(sx - ox) < w / 2 + 30 && Math.abs(sy - oy) < h / 2 + 14) continue;
+      }
       // Collision cull in CSS pixels
       const gap = overview ? 4 : 5;
       if (
