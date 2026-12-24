@@ -2,7 +2,7 @@ import { assetUrl } from "./assetUrl";
 
 export const AUTO_REFRESH_KEY = "cp33_auto_refresh_data";
 export const LOCAL_BUILD_ID = typeof __BUILD_ID__ !== "undefined" ? __BUILD_ID__ : "dev";
-export const LOCAL_APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.1";
+export const LOCAL_APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.2";
 
 export interface VersionManifest {
   version: string;
