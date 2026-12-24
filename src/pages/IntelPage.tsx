@@ -702,6 +702,37 @@ export default function IntelPage() {
         </div>
       </section>
 
+      {/* 关于作者 / Bilibili */}
+      <section className="rounded-[26px] bg-surface-low p-4 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[14px] bg-[#FB7299]/15 text-[#D84B76] dark:bg-[#FB7299]/20 dark:text-[#FF8EB0]">
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8 4l3 3m5-3l-3 3" />
+                <rect x="3" y="7" width="18" height="13" rx="3.5" />
+                <path d="M8.5 13v2m7-2v2" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-extrabold text-on-surface">关于作者</h2>
+              <p className="mt-0.5 truncate text-[11.5px] font-medium text-on-surface-variant">
+                Bilibili · UID <span className="tabular font-bold text-on-surface">262859</span>
+              </p>
+            </div>
+          </div>
+          <a
+            href="https://space.bilibili.com/262859"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="前往 Bilibili 关注作者（UID 262859）"
+            className="state-layer inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FB7299] px-4 text-[12.5px] font-extrabold text-white shadow-soft transition-transform active:scale-95 hover:opacity-92"
+          >
+            关注 B 站
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
+
       <p className="px-1 text-[11px] leading-relaxed text-on-surface-variant/75">
         循火为非官方工具，已接入 CP33 终宣全部 17 图、CPP 7728×3699 单馆超清图、10,087 社团索引与参展须知（核验于 {EVENT.lastVerified}）。步行耗时与馆内坐标为估算，现场以广播与指引为准。
       </p>
