@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type ReactNode, type SetStateAction } from "react";
 import {
   Box,
   Check,
@@ -31,7 +31,7 @@ import { HALLS } from "../data/map";
 import { OFFICIAL_HALL_IMAGES, normalizePrimaryZone } from "../lib/boothData";
 import { LOCAL_BUILD_ID, fetchRemoteVersion, readAutoRefresh, refreshLocalData } from "../lib/cacheSync";
 import { formatDistance, formatDuration, formatHHMM } from "../lib/planner";
-import { useApp } from "../state/AppContext";
+import { useApp, type SheetSnap } from "../state/AppContext";
 import type { KnownHall, PageId, Stop } from "../types";
 import { CampusMap2D } from "./MapView";
 import { OfficialMapViewer, type OfficialMapKey } from "./OfficialMapViewer";
@@ -200,7 +200,57 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
   const wideDrawer = activeTab === "intel" || activeTab === "list";
   const drawerWidth = wideDrawer ? 560 : 400;
   const mapInsetLeft = isDesktop && drawerOpen && mapMode !== "official" ? drawerWidth + 16 : 0;
-  const mapInsetBottom = !isDesktop && sheetSnap !== "peek" ? (sheetSnap === "full" ? 560 : 350) : 0;
+
+  // Measure real mobile chrome & snapped sheet heights so 2D/3D vertical bounds stay exact on every viewport
+  const mobileTopBarRef = useRef<HTMLDivElement>(null);
+  const mobileSheetRef = useRef<HTMLDivElement>(null);
+  const [mobileTopInset, setMobileTopInset] = useState(148);
+  const [mobileBottomInset, setMobileBottomInset] = useState(120);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startH: number;
+    lastY: number;
+    lastT: number;
+    vy: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  useEffect(() => {
+    if (isDesktop) return;
+    const topEl = mobileTopBarRef.current;
+    const sheetEl = mobileSheetRef.current;
+    const measureTop = () => {
+      if (!topEl) return;
+      const rect = topEl.getBoundingClientRect();
+      if (rect.height > 0) setMobileTopInset(Math.ceil(rect.bottom));
+    };
+    const measureSheet = () => {
+      if (!sheetEl || dragRef.current) return;
+      const rect = sheetEl.getBoundingClientRect();
+      if (rect.height > 0) setMobileBottomInset(Math.ceil(rect.height));
+    };
+    measureTop();
+    measureSheet();
+    const ro = new ResizeObserver(() => {
+      measureTop();
+      measureSheet();
+    });
+    if (topEl) ro.observe(topEl);
+    if (sheetEl) ro.observe(sheetEl);
+    window.addEventListener("resize", measureTop);
+    window.addEventListener("resize", measureSheet);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measureTop);
+      window.removeEventListener("resize", measureSheet);
+    };
+  }, [isDesktop, sheetSnap, mapMode]);
+
+  const mapInsetTop = !isDesktop ? mobileTopInset : 0;
+  const mapInsetBottom = !isDesktop ? mobileBottomInset : 0;
 
   const focusedInTrip = useMemo(() => {
     if (!focusedBooth?.boothCode) return undefined;
@@ -259,7 +309,94 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
   }
 
   function cycleSheet() {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     setSheetSnap(sheetSnap === "peek" ? "half" : sheetSnap === "half" ? "full" : "peek");
+  }
+
+  function sheetSnapHeights() {
+    const vh = typeof window !== "undefined" ? window.visualViewport?.height ?? window.innerHeight : 800;
+    const peekH = 120;
+    const halfH = Math.max(peekH + 80, Math.round(vh * 0.48));
+    const fullH = Math.max(halfH + 80, Math.round(vh * 0.84));
+    return { peekH, halfH, fullH };
+  }
+
+  function onSheetPointerDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const sheetEl = mobileSheetRef.current;
+    if (!sheetEl) return;
+    const startH = sheetEl.getBoundingClientRect().height;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    suppressClickRef.current = false;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startH,
+      lastY: e.clientY,
+      lastT: performance.now(),
+      vy: 0,
+      moved: false
+    };
+  }
+
+  function onSheetPointerMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dy = d.startY - e.clientY; // positive when dragging UP
+    if (!d.moved && Math.abs(dy) < 6) return;
+    d.moved = true;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT);
+    d.vy = (e.clientY - d.lastY) / dt; // negative = flicking UP
+    d.lastY = e.clientY;
+    d.lastT = now;
+    const { peekH, fullH } = sheetSnapHeights();
+    const rawH = d.startH + dy;
+    const damped =
+      rawH > fullH
+        ? fullH + (rawH - fullH) * 0.22
+        : rawH < peekH
+          ? peekH - (peekH - rawH) * 0.22
+          : rawH;
+    setDragHeight(Math.round(damped));
+  }
+
+  function finishSheetDrag(e: ReactPointerEvent<HTMLButtonElement>) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const { moved, startH, startY, vy } = d;
+    dragRef.current = null;
+    if (!moved) return;
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+    const { peekH, halfH, fullH } = sheetSnapHeights();
+    const endH = startH + (startY - e.clientY);
+    let next: SheetSnap;
+    if (vy < -0.45) {
+      next = sheetSnap === "peek" ? "half" : "full";
+    } else if (vy > 0.45) {
+      next = sheetSnap === "full" ? "half" : "peek";
+    } else {
+      const dists: Array<[SheetSnap, number]> = [
+        ["peek", Math.abs(endH - peekH)],
+        ["half", Math.abs(endH - halfH)],
+        ["full", Math.abs(endH - fullH)]
+      ];
+      dists.sort((a, b) => a[1] - b[1]);
+      next = dists[0][0];
+    }
+    setDragHeight(null);
+    setSheetSnap(next);
+    const snappedH = next === "peek" ? peekH : next === "half" ? halfH : fullH;
+    setMobileBottomInset(snappedH);
   }
 
   function handleMobileMapMode(next: "2d" | "3d" | "official") {
@@ -317,8 +454,8 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 showPaidArea={showPaidArea}
                 showBooths={showBooths}
                 insetLeft={mapInsetLeft}
-                insetTop={isDesktop ? 12 : sheetSnap === "peek" ? 152 : 98}
-                insetBottom={isDesktop ? 56 : 132}
+                insetTop={isDesktop ? 12 : mapInsetTop + 6}
+                insetBottom={isDesktop ? 56 : mapInsetBottom}
               />
             </Suspense>
           </Map3DBoundary>
@@ -326,6 +463,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           <CampusMap2D
             className="rounded-none"
             insetLeft={mapInsetLeft}
+            insetTop={mapInsetTop}
             insetBottom={mapInsetBottom}
             controlsClassName="!bottom-[calc(132px+env(safe-area-inset-bottom,0px))] lg:!bottom-16 !right-2.5"
             selectedHall={selectedHall}
@@ -723,7 +861,10 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
       )}
 
       {/* ———— 移动端：顶部悬浮搜索 + 视图切换条 ———— */}
-      <div className="safe-top pointer-events-none fixed left-2.5 right-2.5 top-2.5 z-20 flex flex-col gap-1.5 lg:hidden">
+      <div
+        ref={mobileTopBarRef}
+        className="safe-top pointer-events-none fixed left-2.5 right-2.5 top-2.5 z-20 flex flex-col gap-1.5 lg:hidden"
+      >
         {sheetSnap === "peek" && (
           <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-surface-lowest/94 p-1 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
             <div className="pl-1">
@@ -796,19 +937,26 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* ———— 移动端：三档可展开底部抽屉（peek / half / full） ———— */}
+      {/* ———— 移动端：三档可拖拽底部抽屉（peek / half / full） ———— */}
       <div
+        ref={mobileSheetRef}
+        style={dragHeight !== null ? { height: `${dragHeight}px` } : undefined}
         className={cn(
-          "safe-bottom fixed bottom-0 left-0 right-0 z-30 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-lowest/96 shadow-strong backdrop-blur-xl ring-1 ring-outline-variant/65 transition-[height] duration-250 ease-out lg:hidden",
-          sheetHeightClass
+          "safe-bottom fixed bottom-0 left-0 right-0 z-30 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-lowest/96 shadow-strong backdrop-blur-xl ring-1 ring-outline-variant/65 lg:hidden",
+          dragHeight === null ? "transition-[height] duration-250 ease-out motion-reduce:transition-none" : "transition-none",
+          dragHeight === null && sheetHeightClass
         )}
       >
         <div className="shrink-0 border-b border-outline-variant/45 px-3 pb-2 pt-1">
           <button
             type="button"
             onClick={cycleSheet}
+            onPointerDown={onSheetPointerDown}
+            onPointerMove={onSheetPointerMove}
+            onPointerUp={finishSheetDrag}
+            onPointerCancel={finishSheetDrag}
             aria-label={sheetSnap === "full" ? "收起面板" : sheetSnap === "half" ? "全屏面板" : "展开面板"}
-            className="mx-auto flex min-h-11 w-full flex-col items-center justify-center gap-1"
+            className="mx-auto flex min-h-11 w-full cursor-grab touch-none select-none flex-col items-center justify-center gap-1 active:cursor-grabbing"
           >
             <span className="h-1 w-10 rounded-full bg-outline-variant" aria-hidden="true" />
             <span className="flex w-full items-center justify-between px-1 text-[12px] font-bold text-on-surface-variant">

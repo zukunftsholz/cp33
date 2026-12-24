@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json" with { type: "json" };
 
-const APP_VERSION = pkg.version ?? "0.2.3";
+const APP_VERSION = pkg.version ?? "0.2.4";
 const BUILD_ID = `${APP_VERSION}-${Date.now().toString(36)}`;
 const BUILT_AT = new Date().toISOString();
 

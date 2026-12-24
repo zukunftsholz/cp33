@@ -38,18 +38,23 @@ interface RigProps {
   reset: number;
   cut: boolean;
   insetLeft: number;
+  insetTop: number;
+  insetBottom: number;
   controls: React.RefObject<Controls | null>;
   onView: (v: Projection) => void;
   onFallback: () => void;
 }
-function Rig({ spin, reset, cut, insetLeft, controls, onView, onFallback }: RigProps) {
+function Rig({ spin, reset, cut, insetLeft, insetTop, insetBottom, controls, onView, onFallback }: RigProps) {
   const { camera, size, gl, invalidate } = useThree();
-  const visWidth = Math.max(320, size.width - insetLeft);
-  const home = Math.min(visWidth / 1050, (size.height - (size.width < 480 ? 86 : 0)) / 1040);
+  const visWidth = Math.max(280, size.width - insetLeft);
+  // Keep home zoom anchored to viewport size minus stable chrome so dragging the bottom sheet doesn't rescale the model
+  const stableVertPad = size.width < 1024 ? 270 : 40;
+  const home = Math.min(visWidth / 1050, Math.max(200, size.height - stableVertPad) / 1040);
   const shiftX = insetLeft > 0 ? -(insetLeft / 2) / Math.max(0.2, home) : 0;
+  const shiftZ = (insetBottom - insetTop) / 2 / Math.max(0.2, home);
   const previous = useRef(new Matrix4());
-  const insetRef = useRef({ insetLeft, sizeWidth: size.width, home });
-  insetRef.current = { insetLeft, sizeWidth: size.width, home };
+  const insetRef = useRef({ insetLeft, insetTop, insetBottom, sizeWidth: size.width, home, shiftX, shiftZ });
+  insetRef.current = { insetLeft, insetTop, insetBottom, sizeWidth: size.width, home, shiftX, shiftZ };
   useEffect(() => {
     const lost = (e: Event) => {
       e.preventDefault();
@@ -67,8 +72,9 @@ function Rig({ spin, reset, cut, insetLeft, controls, onView, onFallback }: RigP
     ctrl.enableDamping = false;
     ctrl.autoRotate = false;
     ctrl.update();
-    ctrl.target.set(shiftX, 10, 0);
-    camera.position.set(shiftX + 156, 1390, 1160);
+    const { shiftX: sx, shiftZ: sz } = insetRef.current;
+    ctrl.target.set(sx, 10, sz);
+    camera.position.set(sx + 156, 1390, sz + 1160);
     camera.zoom = home;
     camera.lookAt(ctrl.target);
     camera.updateProjectionMatrix();
@@ -77,17 +83,20 @@ function Rig({ spin, reset, cut, insetLeft, controls, onView, onFallback }: RigP
     ctrl.autoRotate = autoRotate;
     invalidate();
   }, [camera, controls, home, shiftX, reset, invalidate]);
-  // Dynamically clamp 3D horizontal pan bounds based on whether the desktop drawer is open
+  // Dynamically clamp 3D horizontal and vertical pan bounds based on desktop drawer & mobile top/bottom chrome
   useEffect(() => {
     const ctrl = controls.current;
     if (!ctrl) return;
     function clampPan() {
       const z = Math.max(0.2, (camera as OrthographicCamera).zoom);
-      const halfVis = 560;
+      const halfVisX = 560;
+      const halfVisZ = 620;
       const drawerWorld = insetRef.current.insetLeft / z;
-      // Allow panning west edge out from beneath the open desktop drawer (more negative target.x)
-      const minTX = -halfVis - drawerWorld;
-      const maxTX = halfVis;
+      const topWorld = insetRef.current.insetTop / z;
+      const bottomWorld = insetRef.current.insetBottom / z;
+      // Allow panning west edge out from beneath desktop drawer, and north/south edges clear of mobile bars/drawer
+      const minTX = -halfVisX - drawerWorld;
+      const maxTX = halfVisX;
       const tx = ctrl!.target.x;
       if (tx < minTX || tx > maxTX) {
         const clamped = Math.min(maxTX, Math.max(minTX, tx));
@@ -95,11 +104,20 @@ function Rig({ spin, reset, cut, insetLeft, controls, onView, onFallback }: RigP
         ctrl!.target.x = clamped;
         camera.position.x += delta;
       }
-      ctrl!.target.z = Math.min(620, Math.max(-620, ctrl!.target.z));
+      const minTZ = -halfVisZ - topWorld;
+      const maxTZ = halfVisZ + bottomWorld;
+      const tz = ctrl!.target.z;
+      if (tz < minTZ || tz > maxTZ) {
+        const clampedZ = Math.min(maxTZ, Math.max(minTZ, tz));
+        const deltaZ = clampedZ - tz;
+        ctrl!.target.z = clampedZ;
+        camera.position.z += deltaZ;
+      }
     }
+    clampPan();
     ctrl.addEventListener("change", clampPan);
     return () => ctrl.removeEventListener("change", clampPan);
-  }, [camera, controls]);
+  }, [camera, controls, insetLeft, insetTop, insetBottom]);
   useLayoutEffect(() => {
     previous.current.identity();
     invalidate();
@@ -311,6 +329,8 @@ export default function Venue3D(options: Venue3DProps) {
           reset={reset}
           cut={cut}
           insetLeft={options.insetLeft ?? 0}
+          insetTop={options.insetTop ?? 0}
+          insetBottom={options.insetBottom ?? 0}
           controls={controls}
           onView={setView}
           onFallback={options.onFallback}
@@ -346,18 +366,19 @@ export default function Venue3D(options: Venue3DProps) {
       </div>
       <div
         style={{ bottom: (options.insetBottom ?? 0) + 12 }}
-        className="absolute right-3 z-20 flex flex-row @min-[480px]:flex-col items-center rounded-full bg-surface-lowest/95 p-1 shadow-soft ring-1 ring-outline-variant/65"
+        className="absolute right-3 z-20 flex flex-col items-center gap-1 rounded-full bg-surface-lowest/95 p-1 shadow-soft ring-1 ring-outline-variant/65"
       >
-        <IconButton label="放大沙盘" variant="ghost" size="sm" onClick={() => zoom(1.5)}>
+        <IconButton label="放大沙盘" variant="ghost" size="sm" className="size-11 lg:size-9" onClick={() => zoom(1.5)}>
           <Plus />
         </IconButton>
-        <IconButton label="缩小沙盘" variant="ghost" size="sm" onClick={() => zoom(1 / 1.5)}>
+        <IconButton label="缩小沙盘" variant="ghost" size="sm" className="size-11 lg:size-9" onClick={() => zoom(1 / 1.5)}>
           <Minus />
         </IconButton>
         <IconButton
           label="重置 3D 视角"
           variant="ghost"
           size="sm"
+          className="size-11 lg:size-9"
           onClick={() => {
             setSpin(false);
             setReset((n) => n + 1);

@@ -8,21 +8,31 @@ export { MapSvg };
 export type CampusMap2DProps = Omit<MapSvgProps, "compact" | "view"> & {
   /** Extra horizontal inset occupied by a floating desktop drawer (px) */
   insetLeft?: number;
+  /** Extra top inset occupied by floating mobile search + mode/layer bars (px) */
+  insetTop?: number;
   /** Extra bottom inset occupied by a mobile bottom sheet (px) */
   insetBottom?: number;
   controlsClassName?: string;
 };
 const home = { zoom: 1, x: 0, y: 0 };
-function panBounds(scale: number, width: number, height: number, insetLeft: number, insetBottom: number) {
+function panBounds(
+  scale: number,
+  width: number,
+  height: number,
+  insetLeft: number,
+  insetTop: number,
+  insetBottom: number
+) {
   const W = scale * MAP_W;
   const H = scale * MAP_H;
   const visW = Math.max(1, width - insetLeft);
-  const visH = Math.max(1, height - insetBottom);
+  const visH = Math.max(1, height - insetTop - insetBottom);
   // Desktop left edge stays clear of the open drawer (L = insetLeft); right edge aligns with viewport width (R = width).
   const minX = W <= visW ? insetLeft / 2 : (width - W) / 2;
   const maxX = W <= visW ? insetLeft / 2 : insetLeft + (W - width) / 2;
-  const minY = H <= visH ? -insetBottom / 2 : (height - H) / 2 - insetBottom;
-  const maxY = H <= visH ? -insetBottom / 2 : (H - height) / 2;
+  // Mobile visible vertical band is [insetTop, height - insetBottom]; allow panning both north/south edges clear of chrome.
+  const minY = H <= visH ? (insetTop - insetBottom) / 2 : (height - H) / 2 - insetBottom;
+  const maxY = H <= visH ? (insetTop - insetBottom) / 2 : insetTop + (H - height) / 2;
   return { minX, maxX, minY, maxY };
 }
 
@@ -33,16 +43,16 @@ function adjust(
   target: Pt,
   prev = target,
   insetLeft = 0,
+  insetTop = 0,
   insetBottom = 0
 ) {
   const width = el.clientWidth,
     height = el.clientHeight;
   const zoom = Math.max(1, Math.min(view.zoom * ratio, 24));
-  const scale = Math.min(width / MAP_W, (height - (width < 480 ? 48 : 0)) / MAP_H) * zoom;
-  const b = panBounds(scale, width, height, insetLeft, insetBottom);
+  const scale = Math.min(width / MAP_W, height / MAP_H) * zoom;
+  const b = panBounds(scale, width, height, insetLeft, insetTop, insetBottom);
   const nextX = target.x - width / 2 + ((view.x - prev.x + width / 2) * zoom) / view.zoom;
-  const yOff = width < 480 ? 20 : 0;
-  const nextY = target.y + yOff - height / 2 + ((view.y - prev.y - yOff + height / 2) * zoom) / view.zoom;
+  const nextY = target.y - height / 2 + ((view.y - prev.y + height / 2) * zoom) / view.zoom;
   return {
     zoom,
     x: Math.min(b.maxX, Math.max(b.minX, nextX)),
@@ -53,34 +63,41 @@ function gesture(pointers: Map<number, Pt>) {
   const [a, b = a] = pointers.values();
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
 }
-export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, controlsClassName, ...props }: CampusMap2DProps) {
+export function CampusMap2D({
+  className,
+  insetLeft = 0,
+  insetTop = 0,
+  insetBottom = 0,
+  controlsClassName,
+  ...props
+}: CampusMap2DProps) {
   const { focusedBooth, selectedHall, mapFocusSeq } = useApp();
   const panel = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState(() => ({ zoom: 1, x: insetLeft * 0.5, y: 0 }));
+  const [view, setView] = useState(() => ({ zoom: 1, x: insetLeft * 0.5, y: (insetTop - insetBottom) * 0.5 }));
   const [unit, setUnit] = useState(0.5);
   const pointers = useRef(new Map<number, Pt>());
   const dragged = useRef(false);
 
-  const insetsRef = useRef({ left: insetLeft, bottom: insetBottom });
-  insetsRef.current = { left: insetLeft, bottom: insetBottom };
+  const insetsRef = useRef({ left: insetLeft, top: insetTop, bottom: insetBottom });
+  insetsRef.current = { left: insetLeft, top: insetTop, bottom: insetBottom };
 
-  // Re-clamp immediately whenever the desktop drawer opens, closes, or resizes between 400px and 560px
+  // Re-clamp immediately whenever the desktop drawer or mobile chrome/sheet height changes
   useEffect(() => {
     const el = panel.current;
     if (!el || mapFocusSeq > 0) return;
     setView((v) =>
       v.zoom <= 1.05
-        ? { zoom: 1, x: insetLeft * 0.5, y: -insetBottom * 0.25 }
-        : adjust(v, el, 1, { x: 0, y: 0 }, { x: 0, y: 0 }, insetLeft, insetBottom)
+        ? adjust({ zoom: 1, x: insetLeft * 0.5, y: (insetTop - insetBottom) * 0.5 }, el, 1, { x: 0, y: 0 }, { x: 0, y: 0 }, insetLeft, insetTop, insetBottom)
+        : adjust(v, el, 1, { x: 0, y: 0 }, { x: 0, y: 0 }, insetLeft, insetTop, insetBottom)
     );
-  }, [insetLeft, insetBottom, mapFocusSeq]);
+  }, [insetLeft, insetTop, insetBottom, mapFocusSeq]);
 
-  // Also re-clamp zoomed views cleanly when desktop drawer toggles while focused on a booth/hall
+  // Also re-clamp zoomed views cleanly when drawer/chrome insets change while focused on a booth/hall
   useEffect(() => {
     const el = panel.current;
     if (!el || !mapFocusSeq) return;
-    setView((v) => adjust(v, el, 1, { x: 0, y: 0 }, { x: 0, y: 0 }, insetLeft, insetBottom));
-  }, [insetLeft, insetBottom]); // eslint-disable-line react-hooks/exhaustive-deps
+    setView((v) => adjust(v, el, 1, { x: 0, y: 0 }, { x: 0, y: 0 }, insetLeft, insetTop, insetBottom));
+  }, [insetLeft, insetTop, insetBottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Smoothly pan & zoom to focusedBooth or selectedHall whenever user clicks from search/map
   useEffect(() => {
@@ -102,20 +119,19 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
       minZoom = 2.25;
     }
     if (!targetPt) return;
-    const baseScale = Math.min(width / MAP_W, (height - (width < 480 ? 48 : 0)) / MAP_H);
-    const yOff = width < 480 ? 20 : 0;
+    const baseScale = Math.min(width / MAP_W, height / MAP_H);
     const desiredScreenX = insetLeft > 0 ? insetLeft + (width - insetLeft) / 2 : width / 2;
-    const desiredScreenY = insetBottom > 0 ? (height - insetBottom) / 2 : height / 2;
+    const desiredScreenY = insetTop + Math.max(0, height - insetTop - insetBottom) / 2;
     setView((v) => {
       // Preserve deep zoom and avoid jumping when the user clicks a booth/zone already comfortably inside the viewport
       if (v.zoom >= minZoom) {
         const curScale = baseScale * v.zoom;
         const curSx = (targetPt.x - MAP_CENTER.x) * curScale + width / 2 + v.x;
-        const curSy = (targetPt.y - MAP_CENTER.y) * curScale + height / 2 + v.y - yOff;
+        const curSy = (targetPt.y - MAP_CENTER.y) * curScale + height / 2 + v.y;
         const safeLeft = insetLeft > 0 ? insetLeft + 56 : 56;
         const safeRight = width - 56;
-        const safeTop = 64;
-        const safeBottom = insetBottom > 0 ? height - insetBottom - 56 : height - 64;
+        const safeTop = insetTop + 44;
+        const safeBottom = height - insetBottom - 44;
         if (curSx >= safeLeft && curSx <= safeRight && curSy >= safeTop && curSy <= safeBottom) {
           return v;
         }
@@ -123,20 +139,31 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
       const targetZoom = Math.max(v.zoom, minZoom);
       const scale = baseScale * targetZoom;
       const rawX = desiredScreenX - width / 2 - (targetPt.x - MAP_CENTER.x) * scale;
-      const rawY = desiredScreenY + yOff - height / 2 - (targetPt.y - MAP_CENTER.y) * scale;
-      const b = panBounds(scale, width, height, insetLeft, insetBottom);
+      const rawY = desiredScreenY - height / 2 - (targetPt.y - MAP_CENTER.y) * scale;
+      const b = panBounds(scale, width, height, insetLeft, insetTop, insetBottom);
       return {
         zoom: targetZoom,
         x: Math.min(b.maxX, Math.max(b.minX, rawX)),
         y: Math.min(b.maxY, Math.max(b.minY, rawY))
       };
     });
-  }, [mapFocusSeq, focusedBooth, selectedHall, insetLeft, insetBottom]);
+  }, [mapFocusSeq, focusedBooth, selectedHall, insetLeft, insetTop, insetBottom]);
   useEffect(() => {
     const el = panel.current!;
     const resize = new ResizeObserver(() => {
-      setUnit(Math.min(el.clientWidth / MAP_W, (el.clientHeight - (el.clientWidth < 480 ? 48 : 0)) / MAP_H));
-      setView((v) => adjust(v, el, 1, { x: 0, y: 0 }, { x: 0, y: 0 }, insetsRef.current.left, insetsRef.current.bottom));
+      setUnit(Math.min(el.clientWidth / MAP_W, el.clientHeight / MAP_H));
+      setView((v) =>
+        adjust(
+          v,
+          el,
+          1,
+          { x: 0, y: 0 },
+          { x: 0, y: 0 },
+          insetsRef.current.left,
+          insetsRef.current.top,
+          insetsRef.current.bottom
+        )
+      );
     });
     resize.observe(el);
     function wheel(e: WheelEvent) {
@@ -150,6 +177,7 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
           { x: e.clientX - b.left, y: e.clientY - b.top },
           undefined,
           insetsRef.current.left,
+          insetsRef.current.top,
           insetsRef.current.bottom
         )
       );
@@ -163,8 +191,8 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
   function zoom(ratio: number) {
     const el = panel.current!;
     const centerX = insetLeft > 0 ? insetLeft + (el.clientWidth - insetLeft) / 2 : el.clientWidth / 2;
-    const centerY = insetBottom > 0 ? (el.clientHeight - insetBottom) / 2 : el.clientHeight / 2;
-    setView((v) => adjust(v, el, ratio, { x: centerX, y: centerY }, undefined, insetLeft, insetBottom));
+    const centerY = insetTop + Math.max(0, el.clientHeight - insetTop - insetBottom) / 2;
+    setView((v) => adjust(v, el, ratio, { x: centerX, y: centerY }, undefined, insetLeft, insetTop, insetBottom));
   }
   const position = (e: PointerEvent) => {
     const b = e.currentTarget.getBoundingClientRect();
@@ -204,7 +232,16 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
           const curr = gesture(map),
             el = e.currentTarget;
           setView((v) =>
-            adjust(v, el, prev.d > 5 ? curr.d / prev.d : 1, curr, prev, insetsRef.current.left, insetsRef.current.bottom)
+            adjust(
+              v,
+              el,
+              prev.d > 5 ? curr.d / prev.d : 1,
+              curr,
+              prev,
+              insetsRef.current.left,
+              insetsRef.current.top,
+              insetsRef.current.bottom
+            )
           );
         }}
         onClickCapture={(e) => {
@@ -232,7 +269,28 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
         >
           <Minus />
         </IconButton>
-        <IconButton label="重置地图" variant="ghost" size="sm" className="size-11 lg:size-9" onClick={() => setView({ zoom: 1, x: insetLeft * 0.5, y: -insetBottom * 0.25 })}>
+        <IconButton
+          label="重置地图"
+          variant="ghost"
+          size="sm"
+          className="size-11 lg:size-9"
+          onClick={() => {
+            const el = panel.current;
+            if (!el) return;
+            setView(
+              adjust(
+                { zoom: 1, x: insetLeft * 0.5, y: (insetTop - insetBottom) * 0.5 },
+                el,
+                1,
+                { x: 0, y: 0 },
+                { x: 0, y: 0 },
+                insetLeft,
+                insetTop,
+                insetBottom
+              )
+            );
+          }}
+        >
           <RotateCcw />
         </IconButton>
       </div>

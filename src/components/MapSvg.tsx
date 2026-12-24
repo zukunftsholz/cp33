@@ -121,9 +121,9 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
   const { width, height } = size;
   const scale = compact
     ? Math.min(width / 915, height / 980)
-    : Math.min(width / MAP_W, (height - (width < 480 ? 48 : 0)) / MAP_H) * view.zoom;
+    : Math.min(width / MAP_W, height / MAP_H) * view.zoom;
   const left = MAP_CENTER.x - (width / 2 + view.x) / scale;
-  const top = MAP_CENTER.y - (height / 2 + view.y - (!compact && width < 480 ? 20 : 0)) / scale;
+  const top = MAP_CENTER.y - (height / 2 + view.y) / scale;
   const viewW = width / scale;
   const viewH = height / scale;
   const viewBox = { left, top, width: viewW, height: viewH, scale };
