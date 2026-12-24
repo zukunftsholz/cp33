@@ -126,6 +126,15 @@ export function sanitizeTrip(raw: unknown): TripState | null {
   }
   const orderMode = ["distance", "priority", "custom"].includes(String(r.orderMode)) ? (r.orderMode as TripState["orderMode"]) : "distance";
   const origin = ["west", "north", "east", "south", "central"].includes(String(r.origin)) ? (r.origin as TripState["origin"]) : "west";
+  const arrivalMode = ["metro", "bus", "taxi", "parking"].includes(String(r.arrivalMode))
+    ? (r.arrivalMode as TripState["arrivalMode"])
+    : "metro";
+  const departureMode = ["metro", "bus", "taxi", "parking", "wander"].includes(String(r.departureMode))
+    ? (r.departureMode as TripState["departureMode"])
+    : "metro";
+  const exitOrigin = ["west", "north", "east", "south", "central"].includes(String(r.exitOrigin))
+    ? (r.exitOrigin as TripState["exitOrigin"])
+    : undefined;
   const trip: TripState = {
     version: 2,
     title: asString(r.title, "我的 CP33 路线").trim().slice(0, 40) || "我的 CP33 路线",
@@ -138,6 +147,9 @@ export function sanitizeTrip(raw: unknown): TripState | null {
     avoidCrowd: r.avoidCrowd !== false,
     coser: r.coser === true,
     exitMode: r.exitMode === "portal" ? "portal" : "reference",
+    arrivalMode,
+    departureMode,
+    exitOrigin,
     orderMode,
     stops,
     isSample: r.isSample === true
@@ -202,6 +214,9 @@ export function compactTripForShare(trip: TripState): unknown {
     ac: trip.avoidCrowd ? 1 : 0,
     cs: trip.coser ? 1 : 0,
     em: trip.exitMode === "portal" ? "p" : "r",
+    am: trip.arrivalMode,
+    dm: trip.departureMode,
+    eo: trip.exitOrigin,
     p: trip.stops.map((stop) => {
       const poi = stop.poiId ? POI_BY_ID[stop.poiId] : undefined;
       return {
@@ -281,6 +296,9 @@ export function uncompactTrip(raw: unknown): unknown {
     avoidCrowd: r.ac !== 0,
     coser: r.cs === 1,
     exitMode: r.em === "p" ? "portal" : "reference",
+    arrivalMode: r.am,
+    departureMode: r.dm,
+    exitOrigin: r.eo,
     orderMode: r.m,
     stops: stops.filter(Boolean),
     isSample: false

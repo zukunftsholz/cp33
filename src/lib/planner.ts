@@ -36,6 +36,7 @@ import {
 import type {
   BudgetCategory,
   Crowd,
+  DepartureMode,
   EntryChannel,
   ExitMode,
   GateRef,
@@ -194,6 +195,8 @@ type SearchOpts = NavSearchOptions & {
   ticket?: TicketId;
   coser?: boolean;
   exitMode?: ExitMode;
+  departureMode?: DepartureMode;
+  exitOrigin?: OriginId;
   /** 入场缓冲（分钟），用于排序时评估真实离场时段（默认 20） */
   queueMin?: number;
 };
@@ -421,15 +424,19 @@ export function optimizeStopOrder(
   const portalOrigin = usesEntryPortal(origin);
   const startCoord = portalOrigin ? ENTRY_CHECKPOINTS[channel].inside : ORIGINS[origin].point;
   const exitMode: ExitMode = opts.exitMode === "portal" ? "portal" : "reference";
+  const isWander = opts.departureMode === "wander";
+  const exitOrigin: OriginId = opts.exitOrigin ?? origin;
 
   const startSources = portalOrigin && channel === "regular" ? regularEntrySources() : undefined;
 
-  const solveOrder = (endCoord: Point): Stop[] | null => {
-    const dist = costMatrix(nodes, startCoord, endCoord, opts, startSources);
+  const solveOrder = (endCoord: Point, openEnd = false): Stop[] | null => {
+    const rawDist = costMatrix(nodes, startCoord, endCoord, opts, startSources);
+    const dist: Distance = openEnd ? (i, j) => (j === n + 1 || i === n + 1 ? 0 : rawDist(i, j)) : rawDist;
     const order = n <= 13 ? exactPath(n, dist) : approximatePath(n, dist);
     if (order.length !== n) return null;
     // 闭环（起点=终点）两个方向成本相同：并列时保留输入顺序更靠前的站点在前。
     if (
+      !openEnd &&
       Math.hypot(startCoord.x - endCoord.x, startCoord.y - endCoord.y) < 1e-6 &&
       order[0] > order[n - 1]
     )
@@ -438,6 +445,10 @@ export function optimizeStopOrder(
   };
 
   if (mode === "distance") {
+    if (isWander) {
+      const ordered = solveOrder(startCoord, true);
+      return [...(ordered ?? placed), ...unplaced];
+    }
     if (portalOrigin && exitMode === "reference") {
       // 两个可能的离场时段（15:00 前西出口 / 15:00 后三个出口）分别以其开放路径终点求解，
       // 再用真实时间线（含入场缓冲与到出口步行）比较总距离，避免默认示例被排向未开放的出口。
@@ -452,7 +463,9 @@ export function optimizeStopOrder(
           origin,
           avoidCrowd: opts.avoidCrowd,
           coser: opts.coser ?? false,
-          exitMode: "reference"
+          exitMode: "reference",
+          departureMode: opts.departureMode,
+          exitOrigin
         });
         if (plan.scheduled.length !== n) continue;
         const distanceM = plan.totalDistanceM;
@@ -554,6 +567,10 @@ export interface ScheduleSettings {
   coser?: boolean;
   /** 返程离场方式：reference=CP33 官方四个馆间出口（约 15:00 分时切换）；portal=经入场检票口原路 */
   exitMode?: ExitMode;
+  /** 离场交通方式（wander 表示闲逛至 17:00 自然闭馆，不计算返程步行） */
+  departureMode?: DepartureMode;
+  /** 离场目标方位（可选，默认同 origin） */
+  exitOrigin?: OriginId;
 }
 
 function gateRef(gate: HallGate | null | undefined): GateRef | null {
@@ -1136,6 +1153,8 @@ export function scheduleRoute(stops: Stop[], settings: ScheduleSettings): RouteP
   const avoidCrowd = settings.avoidCrowd ?? true;
   const channel = entryChannelOf(ticket, settings.coser ?? false);
   const exitMode: ExitMode = settings.exitMode === "portal" ? "portal" : "reference";
+  const departureMode: DepartureMode = settings.departureMode ?? "metro";
+  const exitOrigin: OriginId = settings.exitOrigin ?? origin;
   const entryCp = ENTRY_CHECKPOINTS[channel];
   const originDef = ORIGINS[origin];
   const originPoint = originDef.point;
@@ -1212,18 +1231,30 @@ export function scheduleRoute(stops: Stop[], settings: ScheduleSettings): RouteP
     currentMin = end;
   }
 
-  // 返程段在参观时间线确定后计算：reference 模式按预计离场时间（15:00 左右分界）选择开放出口
+  // 返程段在参观时间线确定后计算：wander 模式闲逛至 17:00 自然闭馆（无强制离场折返步行）
   const lastStopEndMin = currentMin;
   let returnLeg: RouteLeg | null = null;
-  if (prevStop) {
+  if (prevStop && departureMode !== "wander") {
     returnLeg =
-      usesEntryPortal(origin) && exitMode === "reference"
-        ? pickReferenceReturn(prevStop, origin, lastStopEndMin, crowd, avoidCrowd)
-        : cachedLeg(prevStop, null, origin, originPoint, crowd, avoidCrowd, channel);
+      usesEntryPortal(exitOrigin) && exitMode === "reference"
+        ? pickReferenceReturn(prevStop, exitOrigin, lastStopEndMin, crowd, avoidCrowd)
+        : cachedLeg(prevStop, null, exitOrigin, ORIGINS[exitOrigin].point, crowd, avoidCrowd, channel);
   }
   let finishMin: number | null = null;
   let returnMin: number | null = null;
-  if (prevStop && returnLeg) {
+  if (prevStop && departureMode === "wander") {
+    finishMin = lastStopEndMin;
+    returnMin = Math.max(lastStopEndMin, 17 * 60);
+    const roamMin = 17 * 60 - lastStopEndMin;
+    if (roamMin > 0) {
+      warnings.push({
+        id: "wander-close",
+        severity: "info",
+        title: `闲逛至 17:00 自然闭馆`,
+        detail: `最后一站结束后还有约 ${formatDuration(roamMin)} 自由逛展时间，无强制离场折返步行。`
+      });
+    }
+  } else if (prevStop && returnLeg) {
     totalDistanceM += returnLeg.distanceM;
     totalCostM += returnLeg.costM ?? returnLeg.distanceM;
     totalWalkMin += returnLeg.walkMin;
@@ -1284,19 +1315,26 @@ export function scheduleRoute(stops: Stop[], settings: ScheduleSettings): RouteP
       detail: "路线会按时间窗顺延开始时间。可把附近顺路点排到前面，或稍晚出发。"
     });
   }
-  if (returnMin !== null && returnMin > 17 * 60) {
+  const endCheckMin = departureMode === "wander" ? (prevStop ? lastStopEndMin : null) : returnMin;
+  if (endCheckMin !== null && endCheckMin > 17 * 60) {
     warnings.push({
       id: "after-close",
       severity: "danger",
       title: "预计闭馆（17:00）后结束",
-      detail: `当前路线预计 ${formatHHMM(returnMin)} 回到${originDef.short}。请删减站点、缩短停留时间或切换到「最少步行」；16:00 后停止入场，17:00 闭馆。`
+      detail:
+        departureMode === "wander"
+          ? `当前最后一站预计 ${formatHHMM(endCheckMin)} 结束，已超过 17:00 闭馆时间。请删减站点或缩短停留。`
+          : `当前路线预计 ${formatHHMM(endCheckMin)} 回到${ORIGINS[exitOrigin].short}。请删减站点、缩短停留时间或切换到「最少步行」；16:00 后停止入场，17:00 闭馆。`
     });
-  } else if (returnMin !== null && returnMin > 16 * 60 + 20 && scheduled.length >= 6) {
+  } else if (endCheckMin !== null && endCheckMin > 16 * 60 + 20 && scheduled.length >= 6) {
     warnings.push({
       id: "too-tight",
       severity: "warning",
       title: "节奏偏满，建议留 20% 机动",
-      detail: `预计 ${formatHHMM(returnMin)} 回到${originDef.short}，热门摊位排队、找摊与限流会让实际用时更长。建议把 1–2 个「顺路 / 随缘」站点设为备选。`
+      detail:
+        departureMode === "wander"
+          ? `最后一站预计 ${formatHHMM(endCheckMin)} 结束，接近 17:00 闭馆；建议把 1–2 个「顺路 / 随缘」站点设为备选。`
+          : `预计 ${formatHHMM(endCheckMin)} 回到${ORIGINS[exitOrigin].short}，热门摊位排队、找摊与限流会让实际用时更长。建议把 1–2 个「顺路 / 随缘」站点设为备选。`
     });
   }
   if (unplaced.length > 0 && !warnings.some((w) => w.id === "disconnected")) {

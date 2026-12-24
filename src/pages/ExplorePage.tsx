@@ -5,6 +5,7 @@ import {
   Compass,
   ExternalLink,
   Flame,
+  Heart,
   MapPin,
   Plus,
   Search,
@@ -18,6 +19,7 @@ import {
 import { CATALOG } from "../data/pois";
 import { assetUrl } from "../lib/assetUrl";
 import {
+  ALLCPP_WISHLIST_URL,
   FLAG_ALIPAY,
   FLAG_FIG10_ONLY,
   FLAG_STAMP,
@@ -218,6 +220,16 @@ export default function ExplorePage() {
 
   const allTours = useMemo(() => (circlePack ? buildZoneTours(circlePack.items) : []), [circlePack]);
 
+  // Precompute lowercase search keys once per dataset load instead of allocating 10k strings per keystroke
+  const circleSearchKeys = useMemo(
+    () => (circlePack ? circlePack.items.map((r) => `${r[0]} ${r[1]} ${r[2]} ${r[3]}`.toLowerCase()) : []),
+    [circlePack]
+  );
+  const tourSearchKeys = useMemo(
+    () => allTours.map((t) => `${t.name} ${t.hall} ${t.span}`.toLowerCase()),
+    [allTours]
+  );
+
   useEffect(() => {
     setVisibleCount(PAGE_STEP);
   }, [deferredQuery, hallFilter, tourHall, onlyStamp, onlyAlipay, tab]);
@@ -273,24 +285,27 @@ export default function ExplorePage() {
       if (onlyStamp && (flags & FLAG_STAMP) === 0) continue;
       if (onlyAlipay && (flags & FLAG_ALIPAY) === 0) continue;
       if (tokenGroups.length > 0) {
-        const hay = `${pos} ${name} ${zone} ${hall}`.toLowerCase();
+        const hay = circleSearchKeys[i];
         if (!tokenGroups.every((grp) => grp.some((t) => hay.includes(t)))) continue;
       }
       out.push(r);
     }
     return out;
-  }, [circlePack, zoneFilter, hallFilter, onlyStamp, onlyAlipay, tokenGroups]);
+  }, [circlePack, circleSearchKeys, zoneFilter, hallFilter, onlyStamp, onlyAlipay, tokenGroups]);
 
   const tourResults = useMemo(() => {
-    return allTours.filter((t) => {
-      if (tourHall !== "all" && t.hall !== tourHall) return false;
+    const out: ZoneTour[] = [];
+    for (let i = 0; i < allTours.length; i++) {
+      const t = allTours[i];
+      if (tourHall !== "all" && t.hall !== tourHall) continue;
       if (tokenGroups.length > 0) {
-        const hay = `${t.name} ${t.hall} ${t.span}`.toLowerCase();
-        if (!tokenGroups.every((grp) => grp.some((tok) => hay.includes(tok)))) return false;
+        const hay = tourSearchKeys[i];
+        if (!tokenGroups.every((grp) => grp.some((tok) => hay.includes(tok)))) continue;
       }
-      return true;
-    });
-  }, [allTours, tourHall, tokenGroups]);
+      out.push(t);
+    }
+    return out;
+  }, [allTours, tourSearchKeys, tourHall, tokenGroups]);
 
   // Top matching zone tour suggestion shown directly in the 社团 search view
   const topMatchingTour = useMemo(() => {
@@ -708,11 +723,22 @@ export default function ExplorePage() {
             </div>
           )}
 
-          <div className="flex items-center justify-between px-0.5 text-[12px] font-bold text-on-surface-variant">
+          <div className="flex items-center justify-between gap-2 px-0.5 text-[12px] font-bold text-on-surface-variant">
             <span>命中 <strong className="tabular text-on-surface">{circleResults.length.toLocaleString()}</strong> 摊</span>
-            <button type="button" onClick={openAdd} className="inline-flex min-h-8 items-center gap-0.5 text-primary hover:underline">
-              <Plus className="size-3.5" /> 手动加摊
-            </button>
+            <div className="flex items-center gap-2.5">
+              <a
+                href={ALLCPP_WISHLIST_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="打开无差别同人站心愿单"
+                className="inline-flex min-h-8 items-center gap-1 text-primary hover:underline"
+              >
+                <Heart className="size-3.5" aria-hidden="true" /> 心愿单
+              </a>
+              <button type="button" onClick={openAdd} className="inline-flex min-h-8 items-center gap-0.5 text-primary hover:underline">
+                <Plus className="size-3.5" /> 手动加摊
+              </button>
+            </div>
           </div>
           {!circlePack ? (
             <p className="py-6 text-center text-[12px] font-semibold text-on-surface-variant">载入摊位索引中…</p>

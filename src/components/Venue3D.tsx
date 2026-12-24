@@ -129,10 +129,11 @@ function Rig({ spin, reset, cut, insetLeft, insetTop, insetBottom, controls, onV
     if (previous.current.equals(vp)) return;
     previous.current.copy(vp);
     const { width, height } = size;
-    // Freeze each transform: a later camera frame must not move only some of the labels.
+    // Reuse a scratch Vector3 across label projections to avoid ~200 allocations per camera frame
+    const scratch = new Vector3();
     const project = (p: Pt, h = 0) => {
-      const v = new Vector3(p.x - MAP_CENTER.x, cut && h > 15 ? 8 : h, p.y - MAP_CENTER.y).applyMatrix4(vp);
-      return { x: ((v.x + 1) * width) / 2, y: ((1 - v.y) * height) / 2 };
+      scratch.set(p.x - MAP_CENTER.x, cut && h > 15 ? 8 : h, p.y - MAP_CENTER.y).applyMatrix4(vp);
+      return { x: ((scratch.x + 1) * width) / 2, y: ((1 - scratch.y) * height) / 2 };
     };
     onView({ project, width, height, scale: cam.zoom });
   });
@@ -261,7 +262,7 @@ function Model({
         castShadow
         position={[-400, 760, -290]}
         intensity={dark ? 1.65 : 1.95}
-        shadow-mapSize={[1536, 1536]}
+        shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.00065}
         shadow-normalBias={0.65}
         shadow-camera-near={100}
@@ -289,6 +290,22 @@ function Model({
       {options.showPaidArea !== false && <Shell geometry={paid} overlay />}
       {plan.legs.length > 0 && <Shell geometry={route} overlay />}
       {gates.attributes.position.count > 0 && <Shell geometry={gates} overlay />}
+      {options.userLocation && (
+        <group position={[options.userLocation.point.x - MAP_CENTER.x, 2.6, options.userLocation.point.y - MAP_CENTER.y]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.3, 0]}>
+            <circleGeometry args={[Math.min(55, Math.max(8, options.userLocation.accuracyU)), 32]} />
+            <meshBasicMaterial color="#1A73E8" transparent opacity={0.18} depthWrite={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[5.8, 8.2, 24]} />
+            <meshBasicMaterial color="#FFFFFF" side={DoubleSide} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.1, 0]}>
+            <circleGeometry args={[6, 24]} />
+            <meshBasicMaterial color="#1A73E8" side={DoubleSide} />
+          </mesh>
+        </group>
+      )}
     </>
   );
 }

@@ -15,7 +15,7 @@ import {
   type PrimaryZone
 } from "../lib/boothData";
 import { pointsToSvgPath } from "../lib/planner";
-import { HALLS } from "../data/map";
+import { HALLS, MAP_H, MAP_W } from "../data/map";
 import type { KnownHall } from "../types";
 import type { FocusedBooth } from "../state/AppContext";
 
@@ -54,11 +54,49 @@ export interface IndexedEnterprise {
   kind: "regular" | "stage" | "alipay" | "stamp";
 }
 
+const GRID_CELL = 24;
+const GRID_COLS = Math.ceil(MAP_W / GRID_CELL);
+const GRID_ROWS = Math.ceil(MAP_H / GRID_CELL);
+
 export interface MapBoothDataset {
   circles: IndexedCircle[];
   enterprises: IndexedEnterprise[];
   zones: PrimaryZone[];
   zoneById: Map<string, PrimaryZone>;
+  circleGrid: Int32Array[];
+  entGrid: Int32Array[];
+  zonePaths: Map<string, string[]>;
+}
+
+function buildSpatialGrid<T extends { gx: number; gy: number }>(items: T[]): Int32Array[] {
+  const buckets: number[][] = Array.from({ length: GRID_COLS * GRID_ROWS }, () => []);
+  for (let i = 0; i < items.length; i++) {
+    const c = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(items[i].gx / GRID_CELL)));
+    const r = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(items[i].gy / GRID_CELL)));
+    buckets[r * GRID_COLS + c].push(i);
+  }
+  return buckets.map((b) => (b.length ? Int32Array.from(b) : new Int32Array(0)));
+}
+
+function forEachInRect(
+  grid: Int32Array[],
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  fn: (idx: number) => void
+) {
+  const c0 = Math.max(0, Math.floor(minX / GRID_CELL));
+  const c1 = Math.min(GRID_COLS - 1, Math.floor(maxX / GRID_CELL));
+  const r0 = Math.max(0, Math.floor(minY / GRID_CELL));
+  const r1 = Math.min(GRID_ROWS - 1, Math.floor(maxY / GRID_CELL));
+  for (let r = r0; r <= r1; r++) {
+    const rowOff = r * GRID_COLS;
+    for (let c = c0; c <= c1; c++) {
+      const bucket = grid[rowOff + c];
+      for (let k = 0; k < bucket.length; k++) fn(bucket[k]);
+    }
+  }
 }
 
 export interface BoothHit {
@@ -143,9 +181,15 @@ function loadMapBoothDataset(): Promise<MapBoothDataset> {
 
         const zones = precomputedZones && precomputedZones.length > 0 ? precomputedZones : buildPrimaryZones(circlePack.items);
         const zoneById = new Map<string, PrimaryZone>();
-        for (const z of zones) zoneById.set(z.id, z);
+        const zonePaths = new Map<string, string[]>();
+        for (const z of zones) {
+          zoneById.set(z.id, z);
+          zonePaths.set(z.id, z.hulls.map((poly) => `${pointsToSvgPath(poly)} Z`));
+        }
 
-        const dataset: MapBoothDataset = { circles, enterprises, zones, zoneById };
+        const circleGrid = buildSpatialGrid(circles);
+        const entGrid = buildSpatialGrid(enterprises);
+        const dataset: MapBoothDataset = { circles, enterprises, zones, zoneById, circleGrid, entGrid, zonePaths };
         cachedDataset = dataset;
         return dataset;
       })
@@ -261,35 +305,35 @@ export function pickBoothAt(data: MapBoothDataset, gx: number, gy: number, scale
   const entR = Math.max(2.1, Math.min(5.2, 9 / scale));
   let bestEnt: IndexedEnterprise | null = null;
   let bestEntD = entR;
-  for (let i = 0; i < data.enterprises.length; i++) {
+  forEachInRect(data.entGrid, gx - entR, gy - entR, gx + entR, gy + entR, (i) => {
     const e = data.enterprises[i];
     const dx = e.gx - gx;
-    if (dx > bestEntD || dx < -bestEntD) continue;
+    if (dx > bestEntD || dx < -bestEntD) return;
     const dy = e.gy - gy;
-    if (dy > bestEntD || dy < -bestEntD) continue;
+    if (dy > bestEntD || dy < -bestEntD) return;
     const d = Math.hypot(dx, dy);
     if (d <= bestEntD) {
       bestEntD = d;
       bestEnt = e;
     }
-  }
+  });
   if (bestEnt) return enterpriseToHit(bestEnt);
 
   const cirR = Math.max(0.75, Math.min(2.4, 7.5 / scale));
   let bestCir: IndexedCircle | null = null;
   let bestCirD = cirR;
-  for (let i = 0; i < data.circles.length; i++) {
+  forEachInRect(data.circleGrid, gx - cirR, gy - cirR, gx + cirR, gy + cirR, (i) => {
     const c = data.circles[i];
     const dx = c.gx - gx;
-    if (dx > bestCirD || dx < -bestCirD) continue;
+    if (dx > bestCirD || dx < -bestCirD) return;
     const dy = c.gy - gy;
-    if (dy > bestCirD || dy < -bestCirD) continue;
+    if (dy > bestCirD || dy < -bestCirD) return;
     const d = Math.hypot(dx, dy);
     if (d < bestCirD) {
       bestCirD = d;
       bestCir = c;
     }
-  }
+  });
   return bestCir ? circleToHit(bestCir) : null;
 }
 
@@ -330,12 +374,14 @@ export interface MapViewBox {
 
 export function ZoneHullsSvgLayer({
   zones,
+  zonePaths,
   viewBox,
   focusedBooth,
   selectedHall,
   onSelectZone
 }: {
   zones: PrimaryZone[];
+  zonePaths?: Map<string, string[]>;
   viewBox: MapViewBox;
   focusedBooth: FocusedBooth | null;
   selectedHall?: KnownHall | null;
@@ -397,10 +443,10 @@ export function ZoneHullsSvgLayer({
                 {z.hall} · {z.name}（{z.boothCount} 摊）
               </title>
             )}
-            {z.hulls.map((poly, i) => (
+            {(zonePaths?.get(z.id) ?? z.hulls.map((poly) => `${pointsToSvgPath(poly)} Z`)).map((d, i) => (
               <path
                 key={i}
-                d={`${pointsToSvgPath(poly)} Z`}
+                d={d}
                 fill={tone}
                 fillOpacity={fillOpacity}
                 stroke={tone}
@@ -542,13 +588,15 @@ export function BoothCanvasLayer({
       return pal.primary;
     };
 
-    // 1. Collect visible circles
+    // 1. Collect visible circles via spatial grid (avoids scanning all 10k rows per frame)
     const visibleCircles: IndexedCircle[] = [];
-    for (let i = 0; i < data.circles.length; i++) {
+    forEachInRect(data.circleGrid, left - pad, top - pad, right + pad, bottom + pad, (i) => {
       const c = data.circles[i];
-      if (c.gx < left - pad || c.gx > right + pad || c.gy < top - pad || c.gy > bottom + pad) continue;
-      visibleCircles.push(c);
-    }
+      if (c.gx >= left - pad && c.gx <= right + pad && c.gy >= top - pad && c.gy <= bottom + pad) {
+        visibleCircles.push(c);
+      }
+    });
+    if (visibleCircles.length > 1) visibleCircles.sort((a, b) => a.priority - b.priority);
 
     // 2. Draw doujin booths
     if (!deep) {
@@ -604,13 +652,15 @@ export function BoothCanvasLayer({
       }
     }
 
-    // 3. Draw enterprise booths (slightly larger rounded diamonds)
+    // 3. Draw enterprise booths (slightly larger rounded diamonds) via spatial grid
     const visibleEnts: IndexedEnterprise[] = [];
-    for (let i = 0; i < data.enterprises.length; i++) {
+    const ePad = pad + 4;
+    forEachInRect(data.entGrid, left - ePad, top - ePad, right + ePad, bottom + ePad, (i) => {
       const e = data.enterprises[i];
-      if (e.gx < left - pad - 4 || e.gx > right + pad + 4 || e.gy < top - pad - 4 || e.gy > bottom + pad + 4) continue;
-      visibleEnts.push(e);
-    }
+      if (e.gx >= left - ePad && e.gx <= right + ePad && e.gy >= top - ePad && e.gy <= bottom + ePad) {
+        visibleEnts.push(e);
+      }
+    });
 
     const entSide = Math.max(5.6, Math.min(28, 2.75 * scale));
     const entHalf = entSide / 2;

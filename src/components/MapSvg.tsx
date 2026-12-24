@@ -77,7 +77,8 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
     showPaidArea = true,
     showFacilities = true,
     showBooths = true,
-    showZones = true
+    showZones = true,
+    userLocation
   } = options;
   const paidVisible = Boolean(showPaidArea) && !compact;
   const { plan, focusedBooth, focusBooth, resolvedTheme } = useApp();
@@ -396,6 +397,7 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
         {!compact && showZones && boothData && (
           <ZoneHullsSvgLayer
             zones={boothData.zones}
+            zonePaths={boothData.zonePaths}
             viewBox={viewBox}
             focusedBooth={focusedBooth}
             selectedHall={selectedHall}
@@ -580,6 +582,46 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
                 />
               </>
             )}
+          </g>
+        )}
+        {!compact && userLocation && (
+          <g pointerEvents="none" data-layer="user-location">
+            <title>
+              实时位置{userLocation.hall ? ` · ${userLocation.hall}` : " · 合围区内"}（±{Math.round(userLocation.accuracyM)} m）
+            </title>
+            <circle
+              cx={userLocation.point.x}
+              cy={userLocation.point.y}
+              r={userLocation.accuracyU}
+              fill="#1A73E8"
+              fillOpacity={0.14}
+              stroke="#1A73E8"
+              strokeOpacity={0.45}
+              strokeWidth={1.2 / scale}
+            />
+            <circle
+              cx={userLocation.point.x}
+              cy={userLocation.point.y}
+              r={Math.max(4 / scale, 3)}
+              fill="#1A73E8"
+              opacity={0.28}
+            >
+              <animate
+                attributeName="r"
+                values={`${5 / scale};${16 / scale};${5 / scale}`}
+                dur="2.2s"
+                repeatCount="indefinite"
+              />
+              <animate attributeName="opacity" values="0.45;0.05;0.45" dur="2.2s" repeatCount="indefinite" />
+            </circle>
+            <circle
+              cx={userLocation.point.x}
+              cy={userLocation.point.y}
+              r={6.2 / scale}
+              fill="#1A73E8"
+              stroke="#FFFFFF"
+              strokeWidth={2 / scale}
+            />
           </g>
         )}
         {!compact &&

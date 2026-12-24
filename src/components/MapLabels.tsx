@@ -40,6 +40,8 @@ export interface MapOptions {
   showZones?: boolean;
   /** 显示付费区（示意）与官方入场 / 离场检票口（默认开启） */
   showPaidArea?: boolean;
+  /** 可选：用户在合围区内的实时位置坐标（仅当在 WALK_AREA 内时传入） */
+  userLocation?: { point: Pt; accuracyM: number; accuracyU: number; hall?: KnownHall | null } | null;
   compact?: boolean;
   className?: string;
 }
@@ -222,11 +224,11 @@ export function MapLabels({
           order +
           " 站 · " +
           (stop.hot ? "🔥 热门 · " : "") +
-          (stop.isTour ? "巡礼 · " : "") +
+          (stop.isTour && (stop.tourBoothCount ?? 0) > 1 ? "巡礼 · " : "") +
           stop.name,
         active,
         hot: Boolean(stop.hot),
-        isTour: Boolean(stop.isTour),
+        isTour: Boolean(stop.isTour && (stop.tourBoothCount ?? 0) > 1),
         action: onSelectStop && (() => onSelectStop(stop))
       },
       compact ? 32 : 58

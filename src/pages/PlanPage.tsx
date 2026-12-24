@@ -73,11 +73,10 @@ import {
   EXIT_PORTALS,
   EXIT_PORTAL_LIST,
   ORIGINS,
-  ORIGIN_LIST,
   cpsp2025Wayfinding
 } from "../data/map";
 import { useApp } from "../state/AppContext";
-import type { Crowd, DayId, ExitMode, OrderMode, Stop, TicketId } from "../types";
+import type { ArrivalMode, Crowd, DayId, DepartureMode, ExitMode, OrderMode, OriginId, Stop, TicketId } from "../types";
 import {
   Badge,
   Button,
@@ -182,25 +181,27 @@ function DaySwitch() {
     <div
       role="radiogroup"
       aria-label="选择参展日期"
-      className="inline-flex items-center gap-0.5 rounded-full bg-sky-300/12 p-1 ring-1 ring-[#8FCFEC]/30 backdrop-blur-sm dark:bg-[#000000]"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sky-300/12 p-0.5 ring-1 ring-[#8FCFEC]/30 backdrop-blur-sm dark:bg-[#000000]"
     >
       {(Object.keys(DAY_META) as DayId[]).map((d) => {
         const selected = trip.day === d;
+        const fullLabel = d === "day1" ? "12.26 周六" : "12.27 周日";
         return (
           <button
             key={d}
             type="button"
             role="radio"
             aria-checked={selected}
+            aria-label={fullLabel}
             onClick={() => setDay(d)}
             className={cn(
-              "relative inline-flex h-8 select-none items-center justify-center rounded-full px-3 text-[12px] font-bold transition-colors duration-200",
+              "relative inline-flex h-6.5 select-none items-center justify-center whitespace-nowrap rounded-full px-2 text-[11.5px] font-bold transition-colors duration-200",
               selected
-                ? "bg-[#EEF9FF] text-[#072238] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.45)]"
+                ? "bg-[#EEF9FF] text-[#072238] shadow-[0_3px_10px_-3px_rgba(0,0,0,0.45)]"
                 : "text-[#CDEEFF]/85 hover:text-white"
             )}
           >
-            <span>{d === "day1" ? "12.26 周六" : "12.27 周日"}</span>
+            <span>{d === "day1" ? "12.26" : "12.27"}</span>
           </button>
         );
       })}
@@ -246,235 +247,190 @@ function HeroCard() {
   const hasPlaced = placedCount > 0;
 
   const primaryLabel = optimizing
-    ? "正在重排路线…"
+    ? "重排中…"
     : trip.orderMode === "priority"
-      ? "按优先级重新排序"
-      : trip.orderMode === "distance"
-        ? "重新优化 · 最少步行"
-        : "一键优化 · 最少步行";
+      ? "按优先级重排"
+      : "优化路线";
 
   const primaryAction = () => {
     if (trip.orderMode === "custom") setOrderMode("distance");
     else optimizeNow();
   };
 
+  const isWander = trip.departureMode === "wander";
+  const exitLabel = isWander
+    ? "闲逛至 17:00 闭馆"
+    : plan.returnLeg?.exitPortal
+      ? EXIT_PORTALS[plan.returnLeg.exitPortal].short
+      : plan.returnLeg?.entryChannel
+        ? "原入场口"
+        : "场内";
+
   return (
-    <section className="hero-night rounded-[28px] p-4 shadow-[0_24px_48px_-28px_rgb(12_42_64/0.55)]">
+    <section className="hero-night rounded-[22px] p-3 shadow-[0_18px_36px_-22px_rgb(12_42_64/0.55)]">
       <HeroCloverArt />
-      <div className="relative z-10">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-sky-300/12 px-3 text-[11.5px] font-bold text-[#CDEEFF] ring-1 ring-[#8FCFEC]/28 dark:bg-[#000000]">
-              <CalendarDays className="size-3.5" aria-hidden="true" />
-              2026.12.26–27 · 国家会展中心（上海）
-            </span>
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#F0C66F]/16 px-3 text-[11.5px] font-bold text-[#FBF7CA] ring-1 ring-[#F0C66F]/35 dark:bg-[#1a1100]">
-              <Flame className="size-3.5" aria-hidden="true" />
-              {countdown.phase === "before"
-                ? `距开展 ${countdown.big} 天`
-                : countdown.phase === "ended"
-                  ? "CP33 已结束"
-                  : countdown.label}
-            </span>
+      <div className="relative z-10 space-y-2.5">
+        {/* 行 1：标题 + 日期切换 */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            {editingTitle ? (
+              <input
+                ref={inputRef}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commitTitle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitTitle();
+                  if (e.key === "Escape") {
+                    setDraft(trip.title);
+                    setEditingTitle(false);
+                  }
+                }}
+                maxLength={40}
+                aria-label="行程名称"
+                className="h-8 min-w-0 flex-1 rounded-xl bg-sky-300/12 px-2.5 font-display text-[16px] font-extrabold tracking-tight text-[#EEF9FF] outline-none ring-1 ring-[#8FCFEC]/35 placeholder:text-white/40 focus:ring-2 focus:ring-[#8FCFEC] dark:bg-[#000000]"
+                placeholder="行程名称"
+              />
+            ) : (
+              <>
+                <h1 className="truncate font-display text-[18px] font-extrabold leading-tight tracking-[-0.02em] text-[#EEF9FF]">
+                  {trip.title}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setEditingTitle(true)}
+                  aria-label="编辑行程名称"
+                  title="编辑行程名称"
+                  className="state-layer grid size-7 shrink-0 place-items-center rounded-full text-[#CDEEFF]/65 hover:text-white"
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                </button>
+              </>
+            )}
           </div>
           <DaySwitch />
         </div>
 
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {trip.isSample && (
-                <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[#F0C66F]/18 px-2.5 text-[10.5px] font-bold text-[#FBF7CA]">
-                  <Sparkles className="size-3" aria-hidden="true" />
-                  示例行程
-                </span>
-              )}
-              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-sky-300/12 px-2.5 text-[10.5px] font-bold text-[#D9F2FF]/90 ring-1 ring-[#8FCFEC]/22 dark:bg-[#000000]">
-                {ticket.name} ¥{ticket.price} · 入场 {ticket.entry}
+        {/* 行 2：精简元数据（票种 · 倒计时 · 出入口依据） */}
+        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#CDEEFF]/80">
+          <div className="flex min-w-0 items-center gap-1.5 truncate">
+            {trip.isSample && (
+              <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[#F0C66F]/20 px-1.5 text-[10px] font-extrabold text-[#FBF7CA]">
+                示例
               </span>
-            </div>
-
-            <div className="mt-2.5 flex items-center gap-1.5">
-              {editingTitle ? (
-                <div className="flex w-full max-w-xl items-center gap-1.5">
-                  <input
-                    ref={inputRef}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onBlur={commitTitle}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") commitTitle();
-                      if (e.key === "Escape") {
-                        setDraft(trip.title);
-                        setEditingTitle(false);
-                      }
-                    }}
-                    maxLength={40}
-                    aria-label="行程名称"
-                    className="h-10 min-w-0 flex-1 rounded-2xl bg-sky-300/12 px-3 font-display text-[22px] font-extrabold tracking-tight text-[#EEF9FF] outline-none ring-1 ring-[#8FCFEC]/30 placeholder:text-white/40 focus:ring-2 focus:ring-[#8FCFEC] dark:bg-[#000000]"
-                    placeholder="给行程起个名字"
-                  />
-                </div>
-              ) : (
-                <>
-                  <h1 className="min-w-0 break-words font-display text-[25px] font-extrabold leading-[1.15] tracking-[-0.025em] text-[#EEF9FF]">
-                    {trip.title}
-                  </h1>
-                  <button
-                    type="button"
-                    onClick={() => setEditingTitle(true)}
-                    aria-label="编辑行程名称"
-                    title="编辑行程名称"
-                    className="state-layer grid size-8 shrink-0 place-items-center rounded-full text-[#CDEEFF]/65 hover:text-white"
-                  >
-                    <Pencil className="size-3.5" aria-hidden="true" />
-                  </button>
-                </>
-              )}
-            </div>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-[#D9F2FF]/75">
-              {trip.day === "day1" ? "12.26 周六" : "12.27 周日"} ·{" "}
+            )}
+            <span className="truncate">
+              {ticket.name} ¥{ticket.price} · {ticket.entry} 入场
+            </span>
+            <span className="opacity-40">·</span>
+            <span className="shrink-0 font-bold text-[#FBF7CA]">
               {countdown.phase === "before"
-                ? `距开展 ${countdown.big} 天`
-                : countdown.detail}
-              ，点击任意站点即可定位。
-            </p>
+                ? `剩 ${countdown.big} 天`
+                : countdown.phase === "ended"
+                  ? "已结束"
+                  : countdown.label}
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setPage("intel")}
+            className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#F0C66F] underline-offset-2 hover:underline"
+          >
+            依据
+            <ChevronRight className="size-3" aria-hidden="true" />
+          </button>
         </div>
 
-        {/* 数据概览 */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-[22px] bg-white/[0.06] p-3.5 ring-1 ring-[#8FCFEC]/20 backdrop-blur-sm dark:bg-[#000d17]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold tracking-wide text-[#B8E6FF]/75">停靠点</span>
-              <span className="grid size-7 place-items-center rounded-full bg-sky-300/14 text-[#F0C66F] dark:bg-[#001829]">
-                <Route className="size-3.5" aria-hidden="true" />
-              </span>
+        {/* 行 3：紧凑四列核心指标条 */}
+        <div className="grid grid-cols-4 divide-x divide-white/10 rounded-[14px] bg-white/[0.06] px-1 py-2 ring-1 ring-[#8FCFEC]/18 backdrop-blur-sm dark:bg-[#000d17]">
+          <div className="px-1 text-center">
+            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">停靠点</p>
+            <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
+              <AnimatedValue value={String(placedCount)} className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]" />
+              <span className="text-[10.5px] font-bold text-[#B8E6FF]/70">站</span>
             </div>
-            <div className="mt-2 flex items-baseline gap-1">
-              <AnimatedValue value={String(placedCount)} className="font-display text-[29px] font-extrabold leading-none tracking-tight text-[#EEF9FF]" />
-              <span className="text-[12px] font-bold text-[#B8E6FF]/75">站</span>
-            </div>
-            <p className="mt-1.5 text-[10.5px] font-medium leading-tight text-[#B8E6FF]/60">
-              {unplacedCount > 0 ? `另有 ${unplacedCount} 个地点待定位` : placedCount > 0 ? "含已按当前方式排序" : "去「找摊」添加摊位"}
-            </p>
           </div>
-          <div className="rounded-[22px] bg-white/[0.06] p-3.5 ring-1 ring-[#8FCFEC]/20 backdrop-blur-sm dark:bg-[#000d17]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold tracking-wide text-[#B8E6FF]/75">预估步行</span>
-              <span className="grid size-7 place-items-center rounded-full bg-sky-300/14 text-[#F0C66F] dark:bg-[#001829]">
-                <Footprints className="size-3.5" aria-hidden="true" />
-              </span>
-            </div>
-            <div className="mt-2">
+          <div className="px-1 text-center">
+            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">步行</p>
+            <div className="mt-0.5">
               <AnimatedValue
-                value={hasPlaced ? formatDistance(plan.totalDistanceM) : "—"}
-                className="font-display text-[29px] font-extrabold leading-none tracking-tight text-[#EEF9FF]"
+                value={hasPlaced ? formatDistance(plan.totalDistanceM).replace(/^约\s*/, "") : "—"}
+                className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]"
               />
             </div>
-            <p className="mt-1.5 text-[10.5px] font-medium leading-tight text-[#B8E6FF]/60">含返程 · 几何估算</p>
           </div>
-          <div className="rounded-[22px] bg-white/[0.06] p-3.5 ring-1 ring-[#8FCFEC]/20 backdrop-blur-sm dark:bg-[#000d17]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold tracking-wide text-[#B8E6FF]/75">步行时间</span>
-              <span className="grid size-7 place-items-center rounded-full bg-sky-300/14 text-[#F0C66F] dark:bg-[#001829]">
-                <Clock3 className="size-3.5" aria-hidden="true" />
-              </span>
-            </div>
-            <div className="mt-2">
+          <div className="px-1 text-center">
+            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">耗时</p>
+            <div className="mt-0.5">
               <AnimatedValue
-                value={hasPlaced ? `${plan.totalWalkMin} 分` : "—"}
-                className="font-display text-[29px] font-extrabold leading-none tracking-tight text-[#EEF9FF]"
+                value={hasPlaced ? `${plan.totalWalkMin}分` : "—"}
+                className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]"
               />
             </div>
-            <p className="mt-1.5 text-[10.5px] font-medium leading-tight text-[#B8E6FF]/60">
-              {hasPlaced ? `停留 ${formatDuration(plan.totalDwellMin)}${plan.totalWaitMin > 0 ? ` · 等待 ${plan.totalWaitMin} 分` : ""}` : "添加后可查看耗时"}
-            </p>
           </div>
-          <div className="rounded-[22px] bg-white/[0.06] p-3.5 ring-1 ring-[#8FCFEC]/20 backdrop-blur-sm dark:bg-[#000d17]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold tracking-wide text-[#B8E6FF]/75">预计结束</span>
-              <span className="grid size-7 place-items-center rounded-full bg-sky-300/14 text-[#F0C66F] dark:bg-[#001829]">
-                <Flag className="size-3.5" aria-hidden="true" />
-              </span>
-            </div>
-            <div className="mt-2">
+          <div className="px-1 text-center">
+            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">{isWander ? "闭馆" : "返程"}</p>
+            <div className="mt-0.5">
               <AnimatedValue
                 value={plan.returnMin !== null ? formatHHMM(plan.returnMin) : "—"}
-                className="font-display text-[29px] font-extrabold leading-none tracking-tight text-[#EEF9FF]"
+                className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]"
               />
             </div>
-            <p className="mt-1.5 text-[10.5px] font-medium leading-tight text-[#B8E6FF]/60">
-              {plan.returnMin !== null ? `回到 ${ORIGINS[plan.origin].short} · 含入场缓冲` : "闭馆 17:00 · 最晚入场 16:00"}
-            </p>
           </div>
         </div>
 
-        {/* 行动按钮 */}
-        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        {/* 行 4：单行操作栏 */}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={primaryAction}
             disabled={optimizing || trip.stops.length === 0}
             aria-busy={optimizing || undefined}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F0C66F] px-5 text-[14px] font-extrabold text-[#072238] shadow-[0_16px_32px_-14px_rgba(240,198,111,0.55)] transition-transform duration-200 ease-[var(--ease-spring)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-55"
+            title={`${ENTRY_CHECKPOINTS[plan.entryChannel].short} · ${exitLabel}`}
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#F0C66F] px-3 text-[12.5px] font-extrabold text-[#072238] shadow-[0_8px_18px_-10px_rgba(240,198,111,0.55)] transition-transform duration-200 ease-[var(--ease-spring)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {optimizing ? (
-              <LoaderCircle className="size-[18px] animate-spin" aria-hidden="true" />
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles className="size-[18px]" aria-hidden="true" />
+              <Sparkles className="size-3.5" aria-hidden="true" />
             )}
             {primaryLabel}
           </button>
           <button
             type="button"
             onClick={openShare}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-sky-300/12 px-4.5 text-[13.5px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30 transition-colors hover:bg-sky-300/20 active:scale-95 dark:bg-[#000000]"
+            aria-label="分享路书"
+            title="分享路书"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-sky-300/12 px-2.5 text-[12px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30 transition-colors hover:bg-sky-300/20 active:scale-95 dark:bg-[#000000]"
           >
-            <Share2 className="size-[17px]" aria-hidden="true" />
-            分享路书
+            <Share2 className="size-3.5" aria-hidden="true" />
+            分享
           </button>
           <button
             type="button"
             onClick={() => setPage("explore")}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-[#CDEEFF]/90 transition-colors hover:bg-white/10 hover:text-white"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 transition-colors hover:bg-white/10 hover:text-white"
           >
-            <Compass className="size-4" aria-hidden="true" />
+            <Compass className="size-3.5" aria-hidden="true" />
             找摊
           </button>
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-[#CDEEFF]/85 transition-colors hover:bg-white/10 hover:text-white"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 transition-colors hover:bg-white/10 hover:text-white"
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <Plus className="size-3.5" aria-hidden="true" />
             加点
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/12 pt-3 text-[10.5px] font-medium text-[#B8E6FF]/65">
-          <Info className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            情报核验 {EVENT.lastVerified} · 动线模型 {EVENT.routeModelUpdated} · 参考起点 {ORIGINS[plan.origin].short} ·{" "}
-            {trip.avoidCrowd
-              ? `已开启拥堵避让（${CROWD_META[trip.crowd].label} ×${CROWD_META[trip.crowd].softFactor}）`
-              : `仅按建筑绕行（${CROWD_META[trip.crowd].label}速度）`}
-            {" "}· 入场 {ENTRY_CHECKPOINTS[plan.entryChannel].label} · 离场{" "}
-            {plan.returnLeg?.exitPortal
-              ? EXIT_PORTALS[plan.returnLeg.exitPortal].short
-              : plan.returnLeg?.entryChannel
-                ? "原入场口"
-                : "场内步行"}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPage("intel")}
-            className="inline-flex items-center gap-0.5 rounded-full font-bold text-[#F0C66F] underline-offset-2 hover:underline"
-          >
-            查看依据
-            <ChevronRight className="size-3" aria-hidden="true" />
-          </button>
-        </div>
+        {/* 单行极简状态脚标 */}
+        <p className="truncate border-t border-white/10 pt-1.5 text-[10.5px] font-medium text-[#B8E6FF]/65">
+          {unplacedCount > 0 ? `待定位 ${unplacedCount} 处 · ` : ""}
+          {hasPlaced ? `停留 ${formatDuration(plan.totalDwellMin)}${plan.totalWaitMin > 0 ? ` · 等 ${plan.totalWaitMin}分` : ""} · ` : ""}
+          {ENTRY_CHECKPOINTS[plan.entryChannel].short} → {exitLabel} · {ORIGINS[plan.origin].short}
+          {trip.avoidCrowd ? ` · ${CROWD_META[trip.crowd].label}` : ""}
+        </p>
       </div>
     </section>
   );
@@ -748,13 +704,13 @@ function StopCardBody({
             <Flame className="size-3" aria-hidden="true" />
             {stop.hot ? "热门" : "标热门"}
           </button>
-          {stop.isTour && (
+          {stop.isTour && (stop.tourBoothCount ?? 0) > 1 && (
             <span
               className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary-container px-2.5 text-[11.5px] font-extrabold text-on-secondary-container"
               title={stop.tourSpan ? `巡礼范围：${stop.tourSpan}` : "专区 / 街道巡礼计划"}
             >
               <Compass className="size-3" aria-hidden="true" />
-              巡礼{stop.tourBoothCount ? ` · ${stop.tourBoothCount}摊` : ""}
+              巡礼 · {stop.tourBoothCount}摊
             </span>
           )}
           <span
@@ -1346,7 +1302,37 @@ function MapPreviewCard() {
 /* ———————————————————— 规划参数 ———————————————————— */
 
 function PlanSettingsCard() {
-  const { trip, plan, setTicket, setTicketStatus, setQueueMin, setCrowd, setOrigin, setAvoidCrowd, setCoser, setExitMode } = useApp();
+  const {
+    trip,
+    plan,
+    setTicket,
+    setTicketStatus,
+    setQueueMin,
+    setCrowd,
+    setOrigin,
+    setAvoidCrowd,
+    setCoser,
+    setExitMode,
+    setArrivalMode,
+    setDepartureMode,
+    setExitOrigin
+  } = useApp();
+  const arrivalMode: ArrivalMode = trip.arrivalMode ?? "metro";
+  const departureMode: DepartureMode = trip.departureMode ?? "metro";
+  const exitOrigin: OriginId = trip.exitOrigin ?? trip.origin;
+  const arrivalModes: Array<{ id: ArrivalMode; label: string }> = [
+    { id: "metro", label: "地铁" },
+    { id: "bus", label: "公交" },
+    { id: "taxi", label: "出租/网约" },
+    { id: "parking", label: "停车场" }
+  ];
+  const departureModes: Array<{ id: DepartureMode; label: string }> = [
+    { id: "metro", label: "地铁" },
+    { id: "bus", label: "公交接驳" },
+    { id: "taxi", label: "出租/网约" },
+    { id: "parking", label: "停车场" },
+    { id: "wander", label: "闲逛至闭馆" }
+  ];
   const sliderPct = Math.round((trip.queueMin / MAX_QUEUE_MIN) * 100);
   const entryMin = TICKETS[trip.ticket].entryMin;
   const departMin = entryMin + trip.queueMin;
@@ -1542,34 +1528,157 @@ function PlanSettingsCard() {
             />
           </div>
 
-          {/* 参考起点 / 返程点 */}
+          {/* 到达方式（头） */}
           <div>
-            <h3 className="text-[12px] font-extrabold text-on-surface">起终点</h3>
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="路线起点与返程点">
-              {ORIGIN_LIST.map((o) => {
-                const selected = trip.origin === o.id;
+            <h3 className="text-[12px] font-extrabold text-on-surface">到达起点（头）</h3>
+            <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="到达交通方式">
+              {arrivalModes.map((m) => {
+                const selected = arrivalMode === m.id;
                 return (
                   <button
-                    key={o.id}
+                    key={m.id}
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    aria-label={o.label}
-                    onClick={() => setOrigin(o.id)}
+                    onClick={() => setArrivalMode(m.id)}
                     className={cn(
-                      "state-layer inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-[14px] px-2 text-[11.5px] font-bold transition-colors",
+                      "state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold transition-colors",
                       selected
                         ? "bg-secondary-container text-on-secondary-container shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--md-secondary)_45%,transparent)]"
                         : "bg-surface-container text-on-surface-variant hover:text-on-surface"
                     )}
                   >
                     {selected && <Check className="size-3 shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{o.short}</span>
+                    {m.label}
                   </button>
                 );
               })}
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-on-surface-variant">{ORIGINS[trip.origin].blurb}</p>
+            {arrivalMode === "metro" && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="到达地铁站点">
+                {(
+                  [
+                    { id: "west", label: "2号线 5/6口" },
+                    { id: "north", label: "17号线 15口" },
+                    { id: "central", label: "已入场·中央广场" }
+                  ] as const
+                ).map((o) => {
+                  const selected = trip.origin === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setOrigin(o.id)}
+                      className={cn(
+                        "state-layer h-7 rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
+                        selected ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
+                      )}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-1.5 text-[11px] leading-relaxed text-on-surface-variant">
+              {arrivalMode === "bus"
+                ? "南广场 / 盈港东路周边公交站下车后按票种通道入场。"
+                : arrivalMode === "taxi"
+                  ? trip.ticket === "vip"
+                    ? "VIP 官方推荐下客：崧泽大道（北广场）。"
+                    : trip.coser
+                      ? "特殊着装普票官方推荐下客：涞港路（东登录厅）。"
+                      : "普通票官方推荐下客：盈港东路（南广场）。"
+                  : arrivalMode === "parking"
+                    ? trip.ticket === "vip"
+                      ? "VIP 推荐停车：北广场停车场。"
+                      : trip.coser
+                        ? "特殊着装普票推荐停车：P8 地面停车场。"
+                        : "普通票推荐停车：P3 地面停车场。"
+                    : ORIGINS[trip.origin].blurb}
+            </p>
+          </div>
+
+          {/* 离场方式（尾） */}
+          <div>
+            <h3 className="text-[12px] font-extrabold text-on-surface">离场终点（尾）</h3>
+            <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="离场交通方式">
+              {departureModes.map((m) => {
+                const selected = departureMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setDepartureMode(m.id)}
+                    className={cn(
+                      "state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold transition-colors",
+                      selected
+                        ? "bg-secondary-container text-on-secondary-container shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--md-secondary)_45%,transparent)]"
+                        : "bg-surface-container text-on-surface-variant hover:text-on-surface"
+                    )}
+                  >
+                    {selected && <Check className="size-3 shrink-0" aria-hidden="true" />}
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+            {departureMode !== "wander" && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="离场目标位置">
+                {(departureMode === "metro"
+                  ? ([
+                      { id: "west", label: "2号线 9号口" },
+                      { id: "north", label: "17号线 15口" }
+                    ] as const)
+                  : departureMode === "bus"
+                    ? ([
+                        { id: "west", label: "P2 接驳(15:00起)" },
+                        { id: "north", label: "北广场(16:00起)" }
+                      ] as const)
+                    : departureMode === "taxi"
+                      ? ([
+                          { id: "north", label: "P15 网约车" },
+                          { id: "east", label: "丽宝广场(800m)" }
+                        ] as const)
+                      : ([
+                          { id: "south", label: "P2 / P3 侧" },
+                          { id: "north", label: "北广场停车场" }
+                        ] as const)
+                ).map((o) => {
+                  const selected = exitOrigin === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setExitOrigin(o.id)}
+                      className={cn(
+                        "state-layer h-7 rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
+                        selected ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
+                      )}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-1.5 text-[11px] leading-relaxed text-on-surface-variant">
+              {departureMode === "wander"
+                ? "不规划强制返程步行；最后站结束后自由逛展至 17:00 自然闭馆。"
+                : departureMode === "bus"
+                  ? "5 条散场接驳专线 15:00–19:00（约 15 分/班，人满即发）。"
+                  : departureMode === "taxi"
+                    ? "网约车推荐北出口 → P15 地面停车场，或东出口步行约 800 m 至丽宝广场。"
+                    : departureMode === "parking"
+                      ? "按所选停车场方位优化末站出口。"
+                      : "2 号线散场经天桥进 9 号口；17 号线从北出口前往 15 号口。"}
+            </p>
           </div>
 
           {/* 拥堵避让权重 */}
@@ -1591,7 +1700,7 @@ function PlanSettingsCard() {
 export default function PlanPage() {
   void MapPreviewCard;
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <HeroCard />
       <StopsSection />
       <PlanSettingsCard />

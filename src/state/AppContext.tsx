@@ -29,11 +29,13 @@ import {
 } from "../lib/trip";
 import type { ToastData } from "../components/Overlay";
 import type {
+  ArrivalMode,
   Category,
   ChecklistState,
   Crowd,
   CustomChecklistItem,
   DayId,
+  DepartureMode,
   ExitMode,
   HallId,
   KnownHall,
@@ -137,6 +139,9 @@ interface AppContextValue {
   setCoser: (coser: boolean) => void;
   /** 返程离场方式：reference=CP33 官方馆间出口（按约 15:00 分时切换）；portal=原入场口原路 */
   setExitMode: (mode: ExitMode) => void;
+  setArrivalMode: (mode: ArrivalMode) => void;
+  setDepartureMode: (mode: DepartureMode) => void;
+  setExitOrigin: (origin: OriginId | undefined) => void;
   setTitle: (title: string) => void;
   setOrderMode: (mode: OrderMode) => void;
   optimizeNow: () => void;
@@ -410,7 +415,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         origin: trip.origin,
         avoidCrowd: trip.avoidCrowd,
         coser: trip.coser,
-        exitMode: trip.exitMode
+        exitMode: trip.exitMode,
+        departureMode: trip.departureMode,
+        exitOrigin: trip.exitOrigin
       }),
     [
       trip.stops,
@@ -421,6 +428,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       trip.avoidCrowd,
       trip.coser,
       trip.exitMode,
+      trip.departureMode,
+      trip.exitOrigin,
       indoorNavVer
     ]
   );
@@ -486,14 +495,67 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   const setOrigin = useCallback((origin: OriginId) => {
-    setTripState((prev) => ({
-      ...prev,
-      origin,
-      stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, origin, prev),
-      isSample: false
-    }));
+    setTripState((prev) => {
+      const next = { ...prev, origin };
+      return {
+        ...next,
+        stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, origin, next),
+        isSample: false
+      };
+    });
     showToast(`起点已切换为「${ORIGINS[origin].short}」，路线已按新起点重算`, { tone: "success" });
   }, [showToast]);
+  const setArrivalMode = useCallback((arrivalMode: ArrivalMode) => {
+    setTripState((prev) => {
+      // 按官方交通建议自动匹配默认到达方位（保留地铁 2/17 自由切换，不覆写用户已选地铁口）
+      let nextOrigin = prev.origin;
+      if (arrivalMode === "metro") {
+        if (prev.origin !== "west" && prev.origin !== "north" && prev.origin !== "central") nextOrigin = "west";
+      } else if (arrivalMode === "bus") {
+        nextOrigin = "south";
+      } else if (arrivalMode === "taxi" || arrivalMode === "parking") {
+        nextOrigin = prev.ticket === "vip" ? "north" : prev.coser ? "east" : "south";
+      }
+      const next = { ...prev, arrivalMode, origin: nextOrigin, isSample: false };
+      return {
+        ...next,
+        stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, nextOrigin, next)
+      };
+    });
+  }, []);
+  const setDepartureMode = useCallback((departureMode: DepartureMode) => {
+    setTripState((prev) => {
+      let nextExitOrigin = prev.exitOrigin;
+      if (departureMode === "wander") {
+        nextExitOrigin = undefined;
+      } else if (departureMode === "metro") {
+        nextExitOrigin = prev.exitOrigin === "north" ? "north" : "west";
+      } else if (departureMode === "bus") {
+        nextExitOrigin = prev.exitOrigin === "north" ? "north" : "west";
+      } else if (departureMode === "taxi") {
+        nextExitOrigin = prev.exitOrigin === "east" ? "east" : "north";
+      } else if (departureMode === "parking") {
+        nextExitOrigin = prev.exitOrigin === "north" ? "north" : "south";
+      }
+      const next = { ...prev, departureMode, exitOrigin: nextExitOrigin, isSample: false };
+      return {
+        ...next,
+        stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, prev.origin, next)
+      };
+    });
+    if (departureMode === "wander") {
+      showToast("已设为闲逛至 17:00 自然闭馆（无强制离场折返）", { tone: "success" });
+    }
+  }, [showToast]);
+  const setExitOrigin = useCallback((exitOrigin: OriginId | undefined) => {
+    setTripState((prev) => {
+      const next = { ...prev, exitOrigin, isSample: false };
+      return {
+        ...next,
+        stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, prev.origin, next)
+      };
+    });
+  }, []);
   const setAvoidCrowd = useCallback((avoidCrowd: boolean) => {
     setTripState((prev) => {
       const next = { ...prev, avoidCrowd };
@@ -1039,6 +1101,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAvoidCrowd,
     setCoser,
     setExitMode,
+    setArrivalMode,
+    setDepartureMode,
+    setExitOrigin,
     setTitle,
     setOrderMode,
     optimizeNow,

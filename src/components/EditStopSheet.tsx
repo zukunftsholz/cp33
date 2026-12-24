@@ -74,6 +74,11 @@ export function EditStopSheet() {
     return <Sheet open={false} onClose={closeEditStop} title="编辑站点" children={null} />;
   }
 
+  const isUserCustom = stop.verified === "user";
+  const isMultiBoothTour = Boolean(stop.tourBoothCount && stop.tourBoothCount > 1);
+  const hasStaleSingleTour = Boolean(stop.isTour && !isMultiBoothTour);
+  const isCalibrated = typeof stop.gx === "number" && typeof stop.gy === "number";
+
   const blockOptions =
     block && !HALL_BLOCK_OPTIONS.some((b) => b.value === block)
       ? [{ value: block, label: `${block}（当前）` }, ...HALL_BLOCK_OPTIONS]
@@ -95,8 +100,8 @@ export function EditStopSheet() {
 
   function save() {
     if (!stop) return;
-    const cleanName = name.trim();
-    if (!cleanName) {
+    const cleanName = isUserCustom ? name.trim() : stop.name;
+    if (isUserCustom && !cleanName) {
       setError("名称不能为空");
       return;
     }
@@ -129,26 +134,29 @@ export function EditStopSheet() {
     }
 
     const patch: UpdateStopPatch = {};
-    if (cleanName !== stop.name) patch.name = cleanName;
-    if (category !== stop.category) patch.category = category;
-    const nextBlock = hall === "TBD" ? undefined : block || undefined;
-    if (hall !== stop.hall) patch.hall = hall;
-    if ((nextBlock ?? "") !== (stop.block ?? "")) patch.block = nextBlock;
-    if (hall !== stop.hall || (nextBlock ?? "") !== (stop.block ?? "")) {
-      if (hall !== "TBD") {
-        const anchor = resolveBlockAnchor(nextBlock, stop.poiId ?? stop.uid);
-        patch.u = anchor.u;
-        patch.v = anchor.v;
-        patch.gx = undefined;
-        patch.gy = undefined;
+    if (isUserCustom) {
+      if (cleanName !== stop.name) patch.name = cleanName;
+      if (category !== stop.category) patch.category = category;
+      const nextBlock = hall === "TBD" ? undefined : block || undefined;
+      if (hall !== stop.hall) patch.hall = hall;
+      if ((nextBlock ?? "") !== (stop.block ?? "")) patch.block = nextBlock;
+      if (hall !== stop.hall || (nextBlock ?? "") !== (stop.block ?? "")) {
+        if (hall !== "TBD") {
+          const anchor = resolveBlockAnchor(nextBlock, stop.poiId ?? stop.uid);
+          patch.u = anchor.u;
+          patch.v = anchor.v;
+          patch.gx = undefined;
+          patch.gy = undefined;
+        }
       }
-    }
-    if ((boothCode.trim() || undefined) !== (stop.boothCode || undefined)) {
-      patch.boothCode = boothCode.trim() || undefined;
+      if ((boothCode.trim() || undefined) !== (stop.boothCode || undefined)) {
+        patch.boothCode = boothCode.trim() || undefined;
+      }
     }
     if (priority !== stop.priority) patch.priority = priority;
     if (hot !== Boolean(stop.hot)) patch.hot = hot ? true : undefined;
-    if (isTour !== Boolean(stop.isTour)) patch.isTour = isTour ? true : undefined;
+    // 单一摊位禁止开启巡礼标记；仅多摊专区巡礼保留或允许清除历史遗留的单摊标记
+    if (!isMultiBoothTour && stop.isTour && !isTour) patch.isTour = undefined;
     if (dwellMin !== stop.dwellMin) patch.dwellMin = dwellMin;
     if ((note.trim() ?? "") !== (stop.note ?? "")) patch.note = note.trim();
     if (JSON.stringify(nextWindow) !== JSON.stringify(stop.window ?? null)) patch.window = nextWindow;
@@ -225,92 +233,106 @@ export function EditStopSheet() {
           </div>
         )}
 
-        <FormRow label="名称" htmlFor="edit-name">
-          <input
-            id="edit-name"
-            data-autofocus
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (error) setError("");
-            }}
-            maxLength={80}
-            className="m3-input"
-          />
-        </FormRow>
+        {isUserCustom ? (
+          <>
+            <FormRow label="名称" htmlFor="edit-name">
+              <input
+                id="edit-name"
+                data-autofocus
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (error) setError("");
+                }}
+                maxLength={80}
+                className="m3-input"
+              />
+            </FormRow>
 
-        <div className="grid grid-cols-2 gap-3">
-          <FormRow label="展馆" htmlFor="edit-hall">
-            <SelectField id="edit-hall" value={hall} onChange={handleHallChange}>
-              <option value="TBD">待定</option>
-              {HALL_ORDER.filter((h) => h !== "7.1H" || hall === "7.1H").map((h) => (
-                <option key={h} value={h}>
-                  {HALLS[h].name}
-                </option>
-              ))}
-            </SelectField>
-          </FormRow>
-          <FormRow label="摊位号" htmlFor="edit-booth" hint="选填">
-            <input
-              id="edit-booth"
-              value={boothCode}
-              onChange={(e) => setBoothCode(e.target.value)}
-              maxLength={40}
-              placeholder="CPS60 / 壹I01"
-              className="m3-input"
-            />
-          </FormRow>
+            <div className="grid grid-cols-2 gap-3">
+              <FormRow label="展馆" htmlFor="edit-hall">
+                <SelectField id="edit-hall" value={hall} onChange={handleHallChange}>
+                  <option value="TBD">待定</option>
+                  {HALL_ORDER.filter((h) => h !== "7.1H" || hall === "7.1H").map((h) => (
+                    <option key={h} value={h}>
+                      {HALLS[h].name}
+                    </option>
+                  ))}
+                </SelectField>
+              </FormRow>
+              <FormRow label="摊位号" htmlFor="edit-booth" hint="选填">
+                <input
+                  id="edit-booth"
+                  value={boothCode}
+                  onChange={(e) => setBoothCode(e.target.value)}
+                  maxLength={40}
+                  placeholder="CPS60 / 壹I01"
+                  className="m3-input"
+                />
+              </FormRow>
+            </div>
+          </>
+        ) : (
+          <div className="rounded-[18px] bg-surface-container p-3.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {stop.boothCode && (
+                <span className="rounded-[8px] bg-primary-container px-2 py-0.5 font-display text-[12px] font-extrabold tabular text-on-primary-container">
+                  {stop.boothCode}
+                </span>
+              )}
+              <span className="rounded-[8px] bg-surface-container-high px-2 py-0.5 text-[12px] font-bold text-on-surface">
+                {stop.hall === "TBD" ? "展馆待定" : HALLS[stop.hall].name}
+              </span>
+              <span className="rounded-[8px] bg-surface-container-high px-2 py-0.5 text-[12px] font-semibold text-on-surface-variant">
+                {CATEGORY_META[stop.category].label}
+              </span>
+              {isMultiBoothTour && (
+                <span className="inline-flex items-center gap-1 rounded-[8px] bg-secondary-container px-2 py-0.5 text-[12px] font-extrabold text-on-secondary-container">
+                  <Compass className="size-3.5" aria-hidden="true" />
+                  专区巡礼 · {stop.tourBoothCount} 摊
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-[15px] font-extrabold leading-snug text-on-surface">{stop.name}</p>
+            <p className="mt-1 text-[11.5px] font-medium text-on-surface-variant">
+              摊位信息与精确坐标为只读；可调整热门状态、停留时长与高级设置。
+            </p>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 rounded-[18px] p-3 transition-colors bg-surface-container-low shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+          <div className="flex items-center gap-2">
+            <Flame className={cn("size-4", hot ? "text-primary" : "text-on-surface-variant")} aria-hidden="true" />
+            <span className="text-[13px] font-extrabold text-on-surface">热门优先</span>
+          </div>
+          <Switch
+            checked={hot}
+            onChange={(v) => {
+              setHot(v);
+              if (v && priority !== "must") setPriority("must");
+            }}
+            label="标记为热门优先"
+          />
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div
-            className={cn(
-              "flex items-center justify-between gap-2 rounded-[18px] p-3 transition-colors",
-              hot
-                ? "bg-primary-container/65 shadow-[inset_0_0_0_1.5px_var(--md-primary)]"
-                : "bg-surface-container-low shadow-[inset_0_0_0_1px_var(--md-outline-variant)]"
-            )}
-          >
-            <span className="flex items-center gap-1 text-[12.5px] font-extrabold text-on-surface">
-              <Flame className={cn("size-3.5", hot ? "text-primary" : "text-on-surface-variant")} aria-hidden="true" />
-              热门优先
-            </span>
-            <Switch
-              checked={hot}
-              onChange={(v) => {
-                setHot(v);
-                if (v && priority !== "must") setPriority("must");
-              }}
-              label="标记为热门优先"
-            />
-          </div>
-          <div
-            className={cn(
-              "flex items-center justify-between gap-2 rounded-[18px] p-3 transition-colors",
-              isTour
-                ? "bg-secondary-container/70 shadow-[inset_0_0_0_1.5px_var(--md-secondary)]"
-                : "bg-surface-container-low shadow-[inset_0_0_0_1px_var(--md-outline-variant)]"
-            )}
-          >
-            <span className="flex items-center gap-1 text-[12.5px] font-extrabold text-on-surface">
-              <Compass className={cn("size-3.5", isTour ? "text-secondary" : "text-on-surface-variant")} aria-hidden="true" />
-              巡礼计划
+        {hasStaleSingleTour && (
+          <div className="flex items-center justify-between gap-2 rounded-[18px] bg-secondary-container/50 px-3.5 py-2.5 text-[12px] font-semibold text-on-secondary-container">
+            <span className="flex items-center gap-1.5">
+              <Compass className="size-4 shrink-0" aria-hidden="true" />
+              单一摊位不支持巡礼，可关闭此旧标记
             </span>
             <Switch
               checked={isTour}
-              onChange={(v) => {
-                setIsTour(v);
-                if (v && dwellMin < 30) setDwellMin(30);
-              }}
-              label="标记为巡礼计划"
+              onChange={(v) => setIsTour(v)}
+              label="关闭单摊巡礼标记"
             />
           </div>
-        </div>
+        )}
 
         <FormRow label="预计停留（分钟）">
           <div className="flex flex-wrap items-center gap-2">
             <NumberStepper value={dwellMin} onChange={setDwellMin} min={0} max={MAX_DWELL_MIN} step={5} label="预计停留" />
-            {(isTour ? [30, 45, 60, 90, 120] : [5, 10, 15, 30]).map((m) => (
+            {(isMultiBoothTour ? [30, 45, 60, 90, 120] : [5, 10, 15, 30]).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -349,26 +371,32 @@ export function EditStopSheet() {
           </summary>
 
           <div className="mt-3 space-y-4 border-t border-outline-variant/50 pt-3">
-            <FormRow label="类型">
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="地点类型">
-                {CATEGORY_CHOICES.map((c) => (
-                  <Chip key={c} selected={category === c} onClick={() => setCategory(c)}>
-                    {c === "custom" ? "同人摊" : CATEGORY_META[c].label}
-                  </Chip>
-                ))}
-              </div>
-            </FormRow>
+            {isUserCustom && (
+              <>
+                <FormRow label="类型">
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="地点类型">
+                    {CATEGORY_CHOICES.map((c) => (
+                      <Chip key={c} selected={category === c} onClick={() => setCategory(c)}>
+                        {c === "custom" ? "同人摊" : CATEGORY_META[c].label}
+                      </Chip>
+                    ))}
+                  </div>
+                </FormRow>
 
-            <FormRow label="馆内分区" htmlFor="edit-block">
-              <SelectField id="edit-block" value={block} onChange={setBlock} disabled={hall === "TBD"}>
-                <option value="">默认 / 中央</option>
-                {blockOptions.map((b) => (
-                  <option key={b.value} value={b.value}>
-                    {b.label}
-                  </option>
-                ))}
-              </SelectField>
-            </FormRow>
+                {!isCalibrated && (
+                  <FormRow label="馆内分区" htmlFor="edit-block">
+                    <SelectField id="edit-block" value={block} onChange={setBlock} disabled={hall === "TBD"}>
+                      <option value="">默认 / 中央</option>
+                      {blockOptions.map((b) => (
+                        <option key={b.value} value={b.value}>
+                          {b.label}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </FormRow>
+                )}
+              </>
+            )}
 
             <FormRow label="优先级">
               <SegmentedControl

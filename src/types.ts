@@ -23,6 +23,12 @@ export type ExitPortalId = "west-4-5" | "sw-5-6" | "north-3-nh" | "east-1-8";
 /** 返程离场方式：reference=CP33 官方馆间出口（约 15:00 分时切换）；portal=从入场检票口原路（简化） */
 export type ExitMode = "reference" | "portal";
 
+/** 到达方式（头）：地铁 / 公交接驳 / 出租网约车 / 停车场 */
+export type ArrivalMode = "metro" | "bus" | "taxi" | "parking";
+
+/** 离场方式（尾）：地铁 / 公交接驳 / 出租网约车 / 停车场 / 闲逛到自然闭馆 */
+export type DepartureMode = "metro" | "bus" | "taxi" | "parking" | "wander";
+
 export type Category =
   | "enterprise"
   | "zone"
@@ -135,6 +141,12 @@ export interface TripState {
   coser: boolean;
   /** 返程离场方式（默认 reference：参考 CP2025SP 馆间出口并按离场时间切换，示意） */
   exitMode: ExitMode;
+  /** 到达交通方式（头，默认 metro） */
+  arrivalMode?: ArrivalMode;
+  /** 离场交通方式（尾，默认 metro；wander 表示闲逛至 17:00 自然闭馆） */
+  departureMode?: DepartureMode;
+  /** 离场目标方位（可选，默认同 origin） */
+  exitOrigin?: OriginId;
   orderMode: OrderMode;
   stops: Stop[];
   isSample: boolean;

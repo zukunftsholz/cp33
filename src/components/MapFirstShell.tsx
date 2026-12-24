@@ -5,8 +5,10 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Crosshair,
   ExternalLink,
   Flame,
+  Heart,
   Image as ImageIcon,
   Layers,
   ListChecks,
@@ -28,8 +30,18 @@ import {
 } from "lucide-react";
 import { EVENT } from "../data/event";
 import { HALLS } from "../data/map";
-import { OFFICIAL_HALL_IMAGES, normalizePrimaryZone } from "../lib/boothData";
+import { ALLCPP_WISHLIST_URL, OFFICIAL_HALL_IMAGES, normalizePrimaryZone } from "../lib/boothData";
 import { LOCAL_BUILD_ID, fetchRemoteVersion, readAutoRefresh, refreshLocalData } from "../lib/cacheSync";
+import {
+  INITIAL_USER_GEO,
+  accuracyToMapUnits,
+  coordsToMap,
+  formatVenueDistance,
+  readGeoDatum,
+  writeGeoDatum,
+  type GeoDatum,
+  type UserGeoState
+} from "../lib/geo";
 import { formatDistance, formatDuration, formatHHMM } from "../lib/planner";
 import { useApp, type SheetSnap } from "../state/AppContext";
 import type { KnownHall, PageId, Stop } from "../types";
@@ -149,6 +161,114 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
   const [showFacilities, setShowFacilities] = useState(true);
   const [showPerimeterGates, setShowPerimeterGates] = useState(true);
   const [refreshingData, setRefreshingData] = useState(false);
+  const [userGeo, setUserGeo] = useState<UserGeoState>(() => ({ ...INITIAL_USER_GEO, datum: readGeoDatum() }));
+  const geoWatchRef = useRef<number | null>(null);
+  const geoOutsideNotifiedRef = useRef(false);
+  const rawFixRef = useRef<{ lat: number; lon: number; accuracy: number } | null>(null);
+  const datumRef = useRef<GeoDatum>(readGeoDatum());
+
+  function applyGeoFix(lat: number, lon: number, accuracy: number, datum: GeoDatum) {
+    rawFixRef.current = { lat, lon, accuracy };
+    const mapped = coordsToMap(lat, lon, datum);
+    const accuracyU = accuracyToMapUnits(accuracy);
+    if (mapped.inPerimeter) {
+      geoOutsideNotifiedRef.current = false;
+      setUserGeo({
+        enabled: true,
+        status: "inside",
+        datum,
+        point: mapped.point,
+        hall: mapped.hall,
+        accuracyM: accuracy,
+        accuracyU,
+        distanceToVenueM: mapped.distanceM,
+        lat,
+        lon,
+        wgsLat: mapped.wgsLat,
+        wgsLon: mapped.wgsLon
+      });
+    } else {
+      setUserGeo({
+        enabled: true,
+        status: "outside",
+        datum,
+        point: null,
+        hall: null,
+        accuracyM: accuracy,
+        accuracyU,
+        distanceToVenueM: mapped.distanceM,
+        lat,
+        lon,
+        wgsLat: mapped.wgsLat,
+        wgsLon: mapped.wgsLon
+      });
+      if (!geoOutsideNotifiedRef.current) {
+        geoOutsideNotifiedRef.current = true;
+        showToast(
+          `当前位于合围区外（距国展约 ${formatVenueDistance(mapped.distanceM)} · ${datum === "gcj02" ? "GCJ-02" : "WGS-84"}）`,
+          { tone: "info" }
+        );
+      }
+    }
+  }
+
+  function toggleGeoDatum() {
+    const next: GeoDatum = datumRef.current === "wgs84" ? "gcj02" : "wgs84";
+    datumRef.current = next;
+    writeGeoDatum(next);
+    geoOutsideNotifiedRef.current = false;
+    const fix = rawFixRef.current;
+    if (fix && userGeo.enabled) {
+      applyGeoFix(fix.lat, fix.lon, fix.accuracy, next);
+    } else {
+      setUserGeo((prev) => ({ ...prev, datum: next }));
+    }
+    showToast(
+      next === "gcj02" ? "已切换为 GCJ-02 火星坐标纠偏（适配微信/国内内置浏览器）" : "已切换为 WGS-84 标准 GPS 坐标",
+      { tone: "info" }
+    );
+  }
+
+  function stopUserGeo() {
+    if (geoWatchRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.clearWatch(geoWatchRef.current);
+      geoWatchRef.current = null;
+    }
+    rawFixRef.current = null;
+    geoOutsideNotifiedRef.current = false;
+    setUserGeo({ ...INITIAL_USER_GEO, datum: datumRef.current });
+  }
+
+  function toggleUserGeo() {
+    if (userGeo.enabled) {
+      stopUserGeo();
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      showToast("当前浏览器不支持定位", { tone: "danger" });
+      return;
+    }
+    geoOutsideNotifiedRef.current = false;
+    setUserGeo({ ...INITIAL_USER_GEO, enabled: true, status: "locating", datum: datumRef.current });
+    geoWatchRef.current = navigator.geolocation.watchPosition(
+      (pos) => applyGeoFix(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, datumRef.current),
+      (err) => {
+        stopUserGeo();
+        showToast(
+          err.code === err.PERMISSION_DENIED ? "未授予位置权限" : "定位失败，请检查 GPS 或稍后重试",
+          { tone: "danger" }
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+  }
+
+  useEffect(() => stopUserGeo, []);
+
+  const activeUserLocation =
+    userGeo.enabled && userGeo.status === "inside" && userGeo.point
+      ? { point: userGeo.point, accuracyM: userGeo.accuracyM, accuracyU: userGeo.accuracyU, hall: userGeo.hall }
+      : null;
 
   async function handleManualRefresh() {
     if (refreshingData) return;
@@ -453,6 +573,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 showSoftZones={false}
                 showPaidArea={showPaidArea}
                 showBooths={showBooths}
+                userLocation={activeUserLocation}
                 insetLeft={mapInsetLeft}
                 insetTop={isDesktop ? 12 : mapInsetTop + 6}
                 insetBottom={isDesktop ? 56 : mapInsetBottom}
@@ -477,6 +598,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             showFacilities={showFacilities}
             showBooths={showBooths}
             showZones={showZones}
+            userLocation={activeUserLocation}
           />
         )}
       </div>
@@ -513,6 +635,26 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             );
           })}
           <span className="mx-0.5 h-5 w-px bg-outline-variant/70" aria-hidden="true" />
+          <a
+            href={ALLCPP_WISHLIST_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="打开无差别同人站心愿单"
+            title="AllCPP 心愿单"
+            className="state-layer inline-flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-primary"
+          >
+            <Heart className="size-4" aria-hidden="true" />
+          </a>
+          <IconButton
+            size="sm"
+            variant={userGeo.enabled ? "tonal" : "ghost"}
+            label={userGeo.enabled ? "关闭实时定位" : "开启实时定位"}
+            aria-pressed={userGeo.enabled}
+            onClick={toggleUserGeo}
+            className={cn(userGeo.enabled && "text-primary")}
+          >
+            <Crosshair className={cn("size-4", userGeo.status === "locating" && "animate-pulse")} />
+          </IconButton>
           <IconButton
             size="sm"
             variant="ghost"
@@ -698,6 +840,45 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </aside>
+
+      {/* ———— 实时位置状态胶囊（开启定位后显示，支持一键切换 WGS-84 / GCJ-02 火星坐标纠偏） ———— */}
+      {userGeo.enabled && mapMode !== "official" && (
+        <div
+          style={{ left: isDesktop && drawerOpen ? drawerWidth + 24 : 12 }}
+          className={cn(
+            "pointer-events-auto fixed z-20 inline-flex items-center gap-1.5 rounded-full bg-surface-lowest/95 py-1 pl-3 pr-1.5 text-[12px] font-extrabold text-on-surface shadow-soft ring-1 ring-[#1A73E8]/45 backdrop-blur-xl",
+            isDesktop ? "bottom-[96px]" : "bottom-[calc(176px+env(safe-area-inset-bottom,0px))]"
+          )}
+        >
+          <span
+            className={cn("size-2 shrink-0 rounded-full bg-[#1A73E8]", userGeo.status !== "outside" && "animate-pulse")}
+            aria-hidden="true"
+          />
+          {userGeo.status === "inside" ? (
+            <>
+              <span>{userGeo.hall ? `合围区内 · ${userGeo.hall}` : "合围区内"}</span>
+              <span className="tabular font-bold text-on-surface-variant">±{Math.round(userGeo.accuracyM)}m</span>
+              <span className="hidden tabular text-[11px] font-semibold text-on-surface-variant/80 sm:inline">
+                ({userGeo.wgsLat.toFixed(5)}, {userGeo.wgsLon.toFixed(5)})
+              </span>
+            </>
+          ) : userGeo.status === "outside" ? (
+            <span className="text-on-surface-variant">
+              合围区外 · 距国展约 {formatVenueDistance(userGeo.distanceToVenueM)}
+            </span>
+          ) : (
+            <span className="text-on-surface-variant">定位中…</span>
+          )}
+          <button
+            type="button"
+            onClick={toggleGeoDatum}
+            title="切换输入坐标系：标准 GPS (WGS-84) 或 国内内置浏览器火星坐标 (GCJ-02，约偏 480 m)"
+            className="state-layer ml-0.5 shrink-0 whitespace-nowrap rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-extrabold text-on-primary-container"
+          >
+            {userGeo.datum === "gcj02" ? "火星纠偏" : "WGS-84"}
+          </button>
+        </div>
+      )}
 
       {/* ———— 地图悬浮图层胶囊（仅 2D / 3D 显示，官方馆图自动隐藏） ———— */}
       {mapMode !== "official" && (
@@ -932,6 +1113,31 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
               <LayerPill active={showBooths} onClick={() => handleMobileLayerToggle(setShowBooths)}>摊位</LayerPill>
               <LayerPill active={showFacilities} onClick={() => handleMobileLayerToggle(setShowFacilities)}>设施</LayerPill>
               <LayerPill active={showPaidArea} onClick={() => handleMobileLayerToggle(setShowPaidArea)}>付费区</LayerPill>
+              <button
+                type="button"
+                aria-pressed={userGeo.enabled}
+                aria-label={userGeo.enabled ? "关闭实时定位" : "开启实时定位"}
+                onClick={toggleUserGeo}
+                className={cn(
+                  "state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] lg:after:hidden",
+                  userGeo.enabled
+                    ? "bg-primary text-on-primary shadow-soft"
+                    : "bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
+                )}
+              >
+                <Crosshair className={cn("size-3.5 shrink-0", userGeo.status === "locating" && "animate-pulse")} aria-hidden="true" />
+                定位
+              </button>
+              <a
+                href={ALLCPP_WISHLIST_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="打开无差别同人站心愿单"
+                className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-lowest/90 px-2.5 text-[12px] font-bold text-primary after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:bg-primary-container/60 lg:after:hidden"
+              >
+                <Heart className="size-3.5 shrink-0" aria-hidden="true" />
+                心愿单
+              </a>
             </div>
           )}
         </div>

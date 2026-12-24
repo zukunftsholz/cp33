@@ -69,11 +69,11 @@ export const VERIFIED_META: Record<
   { label: string; short: string; icon: LucideIcon; tone: BadgeTone; description: string }
 > = {
   official: {
-    label: "官方展位 · 已官宣馆位",
-    short: "官方展位",
+    label: "已收录展位",
+    short: "",
     icon: BadgeCheck,
     tone: "success",
-    description: "馆号 / 展位号来自官方公告；馆内点位为估算分区。"
+    description: "馆号 / 展位号来自官方公告或核验清单。"
   },
   "official-zone": {
     label: "终宣收录 · 已定位专区",
@@ -112,6 +112,7 @@ export function VerifiedBadge({
   short?: boolean;
   className?: string;
 }) {
+  if (verified === "official") return null;
   const meta = VERIFIED_META[verified];
   const Icon = meta.icon;
   return (

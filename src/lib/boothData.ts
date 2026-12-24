@@ -6,6 +6,7 @@ import { assetUrl } from "./assetUrl";
 export type CircleRow = [string, string, string, KnownHall | "TBD", number, number, number, string?, number?, number?, number?];
 
 export const ALLCPP_EVENT_URL = "https://www.allcpp.cn/allcpp/event/event.do?event=7454";
+export const ALLCPP_WISHLIST_URL = "https://www.allcpp.cn/mng/wannaBuy.do";
 
 /** Build verified AllCPP circle URL using real id (`c/{id}.do`), falling back to verified eventorg search. */
 export function allcppCircleUrl(cid?: number, fallbackQuery?: string): string {

@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json" with { type: "json" };
 
-const APP_VERSION = pkg.version ?? "0.2.4";
+const APP_VERSION = pkg.version ?? "0.2.5";
 const BUILD_ID = `${APP_VERSION}-${Date.now().toString(36)}`;
 const BUILT_AT = new Date().toISOString();
 
@@ -62,11 +62,28 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,json,ico,woff2,webmanifest}"],
-        globIgnores: ["data/version.json"],
+        // Keep core app + data JSONs + icons precached for instant offline boot; cache large posters & CJK font slices on demand
+        globIgnores: ["data/version.json", "reference/**/*.jpg", "assets/noto-sans-sc-*.woff2"],
         runtimeCaching: [
           {
             urlPattern: /\/data\/version\.json$/,
             handler: "NetworkOnly"
+          },
+          {
+            urlPattern: /\/reference\/.+\.(?:jpe?g|png|webp)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "cp33-reference-maps",
+              expiration: { maxEntries: 30, maxAgeSeconds: 30 * 24 * 60 * 60 }
+            }
+          },
+          {
+            urlPattern: /\/assets\/noto-sans-sc-.+\.woff2$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "cp33-cjk-fonts",
+              expiration: { maxEntries: 140, maxAgeSeconds: 90 * 24 * 60 * 60 }
+            }
           }
         ],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
@@ -78,7 +95,23 @@ export default defineConfig({
       }
     })
   ],
-  build: { chunkSizeWarningLimit: 1100 },
+  build: {
+    chunkSizeWarningLimit: 1100,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("/node_modules/motion/") || id.includes("/node_modules/framer-motion/")) {
+            return "vendor-motion";
+          }
+          if (id.includes("/node_modules/react/") || id.includes("/node_modules/react-dom/")) {
+            return "vendor-react";
+          }
+          return undefined;
+        }
+      }
+    }
+  },
   server: { host: "127.0.0.1", port: 5173 },
   preview: { host: "127.0.0.1", port: 4173 }
 });
