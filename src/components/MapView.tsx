@@ -218,7 +218,7 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
       >
         <MapSvg {...props} view={view} />
       </div>
-      <div className={cn("absolute bottom-3 right-3 flex flex-row @min-[480px]:flex-col items-center rounded-full bg-surface-lowest/95 p-1 shadow-soft", controlsClassName)}>
+      <div className={cn("absolute bottom-3 right-3 flex flex-col items-center gap-0.5 rounded-full bg-surface-lowest/95 p-1 shadow-soft", controlsClassName)}>
         <IconButton label="放大地图" variant="ghost" size="sm" disabled={view.zoom >= 24} onClick={() => zoom(1.5)}>
           <Plus />
         </IconButton>
@@ -250,7 +250,7 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
         </span>
         {Math.round(view.zoom * 100)}%
       </div>
-      <div className="pointer-events-none absolute top-[92px] lg:top-[104px] right-4 text-center text-[10px] font-black text-on-surface-variant">
+      <div className="pointer-events-none absolute top-[150px] lg:top-[104px] right-3 lg:right-4 text-center text-[11px] font-black text-on-surface-variant">
         北
         <svg viewBox="0 0 20 26" width="20" fill="currentColor">
           <path d="M10 0 19 25 10 20 1 25Z" />

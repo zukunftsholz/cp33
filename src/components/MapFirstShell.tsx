@@ -299,7 +299,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 showPaidArea={showPaidArea}
                 showBooths={showBooths}
                 insetLeft={mapInsetLeft}
-                insetTop={isDesktop ? 12 : 92}
+                insetTop={isDesktop ? 12 : 148}
                 insetBottom={isDesktop ? 56 : 122}
               />
             </Suspense>
