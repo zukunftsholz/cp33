@@ -87,13 +87,13 @@ function LayerPill({ active, onClick, children }: { active: boolean; onClick: ()
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold transition-colors",
+        "state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
         active
           ? "bg-secondary-container text-on-secondary-container shadow-soft"
-          : "bg-surface-lowest/88 text-on-surface-variant hover:text-on-surface"
+          : "bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
       )}
     >
-      {active && <Check className="size-3" strokeWidth={3.2} aria-hidden="true" />}
+      {active && <Check className="size-3 shrink-0" strokeWidth={3.2} aria-hidden="true" />}
       {children}
     </button>
   );
@@ -274,7 +274,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             activeKey={officialKey}
             onChangeKey={setOfficialKey}
             className={cn(
-              "h-full w-full rounded-none p-2 pt-[66px] lg:pt-16",
+              "h-full w-full rounded-none p-2 pt-[calc(112px+env(safe-area-inset-top,0px))] pb-[calc(124px+env(safe-area-inset-bottom,0px))] lg:pb-2 lg:pt-16",
               isDesktop && drawerOpen && (wideDrawer ? "lg:pl-[584px]" : "lg:pl-[424px]")
             )}
           />
@@ -712,8 +712,8 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </IconButton>
         </div>
 
-        <div className="pointer-events-auto flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-0.5 rounded-full bg-surface-lowest/92 p-0.5 shadow-soft backdrop-blur-xl ring-1 ring-outline-variant/50">
+        <div className="pointer-events-auto flex flex-col items-start gap-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-surface-lowest/94 p-0.5 shadow-soft backdrop-blur-xl ring-1 ring-outline-variant/55">
             {(
               [
                 { id: "2d", label: "2D" },
@@ -728,7 +728,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 aria-pressed={mapMode === m.id}
                 onClick={() => setMapMode(m.id)}
                 className={cn(
-                  "h-7 rounded-full px-2.5 text-[11px] font-extrabold transition-colors disabled:opacity-35",
+                  "h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-extrabold transition-colors disabled:opacity-35",
                   mapMode === m.id ? "bg-primary text-on-primary" : "text-on-surface-variant"
                 )}
               >
@@ -738,7 +738,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
 
           {mapMode !== "official" && (
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <div className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5">
               <LayerPill active={showZones} onClick={() => setShowZones((v) => !v)}>专区</LayerPill>
               <LayerPill active={showBooths} onClick={() => setShowBooths((v) => !v)}>摊位</LayerPill>
               <LayerPill active={showFacilities} onClick={() => setShowFacilities((v) => !v)}>设施</LayerPill>

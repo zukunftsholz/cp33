@@ -87,7 +87,7 @@ export function OfficialMapViewer({
 
   return (
     <div className={cn("flex h-full flex-col gap-2 overflow-hidden rounded-[24px] bg-surface-container-low p-2", className)}>
-      <div className="flex flex-wrap items-center gap-1.5 px-1">
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
         {HALL_TABS.map((k) => {
           const active = k === activeKey;
           return (
@@ -97,7 +97,7 @@ export function OfficialMapViewer({
               onClick={() => onChangeKey(k)}
               aria-pressed={active}
               className={cn(
-                "state-layer h-7 rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
+                "state-layer h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-bold transition-colors",
                 active
                   ? "bg-primary text-on-primary shadow-soft"
                   : "bg-surface-container-high text-on-surface-variant hover:text-on-surface"
@@ -111,9 +111,9 @@ export function OfficialMapViewer({
           href={meta.src}
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-auto inline-flex h-7 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11px] font-bold text-primary hover:bg-primary-container/60"
+          className="ml-auto inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-3 text-[12px] font-bold text-primary hover:bg-primary-container/60"
         >
-          原图 <ExternalLink className="size-3" aria-hidden="true" />
+          原图 <ExternalLink className="size-3.5" aria-hidden="true" />
         </a>
       </div>
 
