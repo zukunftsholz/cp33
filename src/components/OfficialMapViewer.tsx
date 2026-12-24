@@ -87,7 +87,7 @@ export function OfficialMapViewer({
 
   return (
     <div className={cn("flex h-full flex-col gap-2 overflow-hidden rounded-[24px] bg-surface-container-low p-2", className)}>
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+      <div className="no-scrollbar -my-1.5 flex items-center gap-1.5 overflow-x-auto px-1 py-1.5">
         {HALL_TABS.map((k) => {
           const active = k === activeKey;
           return (

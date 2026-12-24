@@ -759,7 +759,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
 
           {mapMode !== "official" && (
-            <div className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="no-scrollbar -my-1.5 flex max-w-full items-center gap-1.5 overflow-x-auto py-1.5">
               <LayerPill active={showZones} onClick={() => handleMobileLayerToggle(setShowZones)}>专区</LayerPill>
               <LayerPill active={showBooths} onClick={() => handleMobileLayerToggle(setShowBooths)}>摊位</LayerPill>
               <LayerPill active={showFacilities} onClick={() => handleMobileLayerToggle(setShowFacilities)}>设施</LayerPill>
