@@ -139,6 +139,8 @@ export function EditStopSheet() {
         const anchor = resolveBlockAnchor(nextBlock, stop.poiId ?? stop.uid);
         patch.u = anchor.u;
         patch.v = anchor.v;
+        patch.gx = undefined;
+        patch.gy = undefined;
       }
     }
     if ((boothCode.trim() || undefined) !== (stop.boothCode || undefined)) {

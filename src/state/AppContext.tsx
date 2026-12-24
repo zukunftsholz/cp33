@@ -58,6 +58,8 @@ export interface FocusedBooth {
   hall: HallId;
   u?: number;
   v?: number;
+  gx?: number;
+  gy?: number;
   zone?: string;
   category: Category;
   stampCond?: string;
@@ -76,6 +78,8 @@ export interface AddCustomStopInput {
   boothCode?: string;
   u?: number;
   v?: number;
+  gx?: number;
+  gy?: number;
   desc?: string;
   sourceLabel?: string;
   priority: Priority;
@@ -102,6 +106,8 @@ export interface UpdateStopPatch {
   budget?: Stop["budget"];
   u?: number;
   v?: number;
+  gx?: number;
+  gy?: number;
   hot?: boolean;
   isTour?: boolean;
   tourBoothCount?: number;
@@ -626,6 +632,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         boothCode: input.boothCode?.trim().slice(0, 40) || undefined,
         u: placed ? (typeof input.u === "number" ? input.u : anchor.u) : undefined,
         v: placed ? (typeof input.v === "number" ? input.v : anchor.v) : undefined,
+        gx: placed && typeof input.gx === "number" && Number.isFinite(input.gx) ? input.gx : undefined,
+        gy: placed && typeof input.gy === "number" && Number.isFinite(input.gy) ? input.gy : undefined,
         desc: input.desc?.trim().slice(0, 400) || "",
         sourceLabel: input.sourceLabel?.trim().slice(0, 80) || "手动添加",
         sourceUrl: input.sourceUrl?.trim().slice(0, 500) || undefined,

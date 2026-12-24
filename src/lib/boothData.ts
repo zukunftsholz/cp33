@@ -1,9 +1,9 @@
-import { HALLS, hallToGlobal, pointInPolygon, type Pt } from "../data/map";
+import { hallToGlobal, type Pt } from "../data/map";
 import type { KnownHall } from "../types";
 import { assetUrl } from "./assetUrl";
 
-/** Compact tuple in public/data/circles.json: [pos, name, zone, hall, flags(1=alipay,2=stamp,4=fig10_only), u, v, optional_stamp_cond] */
-export type CircleRow = [string, string, string, KnownHall | "TBD", number, number, number, string?];
+/** Compact tuple in public/data/circles.json: [pos, name, zone, hall, flags(1=alipay,2=stamp,4=fig10_only), u, v, stamp_cond?, gx?, gy?] */
+export type CircleRow = [string, string, string, KnownHall | "TBD", number, number, number, string?, number?, number?];
 
 export interface CirclePack {
   v: number;
@@ -23,6 +23,8 @@ export interface EnterpriseBooth {
   tags: string[];
   u: number;
   v: number;
+  gx?: number;
+  gy?: number;
   stamp?: { cond: string; prize: string };
   alipay?: boolean;
 }
@@ -142,6 +144,8 @@ export interface ZoneTour {
   span: string;
   u: number;
   v: number;
+  gx?: number;
+  gy?: number;
   suggestedDwellMin: number;
   stampCount: number;
   alipayCount: number;
@@ -161,10 +165,10 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
     string,
     {
       halls: Map<string, number>;
-      rows: Array<{ p: string; h: KnownHall | "TBD"; u: number; v: number; f: number }>;
+      rows: Array<{ p: string; h: KnownHall | "TBD"; u: number; v: number; f: number; gx?: number; gy?: number }>;
     }
   >();
-  for (const [pos, , zone, hall, flags, u, v] of items) {
+  for (const [pos, , zone, hall, flags, u, v, , gx, gy] of items) {
     const z = zone?.trim();
     if (!z) continue;
     let b = buckets.get(z);
@@ -173,7 +177,7 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
       buckets.set(z, b);
     }
     b.halls.set(hall, (b.halls.get(hall) ?? 0) + 1);
-    b.rows.push({ p: pos, h: hall, u, v, f: flags });
+    b.rows.push({ p: pos, h: hall, u, v, f: flags, gx, gy });
   }
   const tours: ZoneTour[] = [];
   for (const [name, b] of buckets) {
@@ -188,6 +192,9 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
     const hRows = b.rows.filter((r) => r.h === topHall);
     const avgU = +(hRows.reduce((s, r) => s + r.u, 0) / hRows.length).toFixed(3);
     const avgV = +(hRows.reduce((s, r) => s + r.v, 0) / hRows.length).toFixed(3);
+    const gRows = hRows.filter((r) => typeof r.gx === "number" && typeof r.gy === "number");
+    const avgGx = gRows.length ? +(gRows.reduce((s, r) => s + r.gx!, 0) / gRows.length).toFixed(1) : undefined;
+    const avgGy = gRows.length ? +(gRows.reduce((s, r) => s + r.gy!, 0) / gRows.length).toFixed(1) : undefined;
     const sortedPos = hRows.map((r) => r.p).sort((a, c) => a.localeCompare(c, "zh-CN"));
     const span = sortedPos.length > 1 ? `${sortedPos[0]}–${sortedPos[sortedPos.length - 1]}` : sortedPos[0] ?? "";
     const stampCount = b.rows.filter((r) => (r.f & FLAG_STAMP) !== 0).length;
@@ -199,6 +206,8 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
       span,
       u: avgU,
       v: avgV,
+      gx: avgGx,
+      gy: avgGy,
       suggestedDwellMin: suggestedTourDwell(b.rows.length),
       stampCount,
       alipayCount
@@ -208,94 +217,305 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
   return tours;
 }
 
+export interface PrimaryZone {
+  id: string;
+  name: string;
+  hall: KnownHall;
+  boothCount: number;
+  stampCount: number;
+  alipayCount: number;
+  cx: number;
+  cy: number;
+  u: number;
+  v: number;
+  span: string;
+  suggestedDwellMin: number;
+  bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  fullBounds: { minX: number; minY: number; maxX: number; maxY: number };
+  hull: Pt[];
+  hulls: Pt[][];
+  toneIndex: number;
+}
+
+const ZONE_CLUSTER_DIST = 22;
+const ZONE_HULL_PAD = 1.65;
+const ZONE_TONE_COUNT = 8;
+
+export function resolveCircleGlobal(row: CircleRow): Pt | null {
+  const [, , , hall, , u, v, , gx, gy] = row;
+  if (typeof gx === "number" && Number.isFinite(gx) && typeof gy === "number" && Number.isFinite(gy)) {
+    return { x: gx, y: gy };
+  }
+  if (hall === "TBD") return null;
+  return hallToGlobal(hall, u, v);
+}
+
+export function resolveEnterpriseGlobal(b: EnterpriseBooth): Pt | null {
+  if (typeof b.gx === "number" && Number.isFinite(b.gx) && typeof b.gy === "number" && Number.isFinite(b.gy)) {
+    return { x: b.gx, y: b.gy };
+  }
+  if (b.hall === "TBD") return null;
+  return hallToGlobal(b.hall, b.u, b.v);
+}
+
+function hashZoneName(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % ZONE_TONE_COUNT;
+}
+
+function cross2d(o: Pt, a: Pt, b: Pt): number {
+  return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+}
+
+function convexHull(pts: Pt[]): Pt[] {
+  const sorted = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+  const uniq: Pt[] = [];
+  for (const p of sorted) {
+    const prev = uniq[uniq.length - 1];
+    if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) > 0.05) uniq.push(p);
+  }
+  if (uniq.length <= 2) return uniq;
+  const lo: Pt[] = [];
+  for (const p of uniq) {
+    while (lo.length >= 2 && cross2d(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+    lo.push(p);
+  }
+  const up: Pt[] = [];
+  for (let i = uniq.length - 1; i >= 0; i--) {
+    const p = uniq[i];
+    while (up.length >= 2 && cross2d(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop();
+    up.push(p);
+  }
+  lo.pop();
+  up.pop();
+  return lo.concat(up);
+}
+
+function buildPaddedHull(pts: Pt[], pad = ZONE_HULL_PAD): Pt[] {
+  if (pts.length < 2) return [];
+  const hull = convexHull(pts);
+  if (hull.length < 2) return [];
+  if (hull.length === 2) {
+    const [a, b] = hull;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const nx = -uy * pad;
+    const ny = ux * pad;
+    return [
+      { x: +(a.x - ux * pad + nx).toFixed(1), y: +(a.y - uy * pad + ny).toFixed(1) },
+      { x: +(b.x + ux * pad + nx).toFixed(1), y: +(b.y + uy * pad + ny).toFixed(1) },
+      { x: +(b.x + ux * pad - nx).toFixed(1), y: +(b.y + uy * pad - ny).toFixed(1) },
+      { x: +(a.x - ux * pad - nx).toFixed(1), y: +(a.y - uy * pad - ny).toFixed(1) }
+    ];
+  }
+  // Ensure positive signed area (clockwise in screen Y-down coordinates)
+  let signedArea = 0;
+  for (let i = 0; i < hull.length; i++) {
+    const p0 = hull[i];
+    const p1 = hull[(i + 1) % hull.length];
+    signedArea += p0.x * p1.y - p1.x * p0.y;
+  }
+  const poly = signedArea >= 0 ? hull : hull.slice().reverse();
+  const n = poly.length;
+  // Outward unit normals for clockwise screen-space polygon
+  const normals: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = poly[i];
+    const p1 = poly[(i + 1) % n];
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const len = Math.hypot(dx, dy) || 1;
+    normals.push({ x: dy / len, y: -dx / len });
+  }
+  const out: Pt[] = [];
+  const miterMax = pad * 1.95;
+  for (let i = 0; i < n; i++) {
+    const nPrev = normals[(i - 1 + n) % n];
+    const nCurr = normals[i];
+    let bx = nPrev.x + nCurr.x;
+    let by = nPrev.y + nCurr.y;
+    const bLen = Math.hypot(bx, by);
+    if (bLen < 1e-4) {
+      out.push({ x: +(poly[i].x + nCurr.x * pad).toFixed(1), y: +(poly[i].y + nCurr.y * pad).toFixed(1) });
+      continue;
+    }
+    bx /= bLen;
+    by /= bLen;
+    const dot = Math.max(0.35, bx * nCurr.x + by * nCurr.y);
+    const dist = Math.min(miterMax, pad / dot);
+    out.push({ x: +(poly[i].x + bx * dist).toFixed(1), y: +(poly[i].y + by * dist).toFixed(1) });
+  }
+  return out;
+}
+
+function clusterPoints(pts: Pt[], dist: number): Pt[][] {
+  const n = pts.length;
+  const seen = new Uint8Array(n);
+  const clusters: Pt[][] = [];
+  for (let i = 0; i < n; i++) {
+    if (seen[i]) continue;
+    const comp: Pt[] = [pts[i]];
+    seen[i] = 1;
+    for (let q = 0; q < comp.length; q++) {
+      const a = comp[q];
+      for (let j = 0; j < n; j++) {
+        if (seen[j]) continue;
+        const b = pts[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y) <= dist) {
+          seen[j] = 1;
+          comp.push(b);
+        }
+      }
+    }
+    clusters.push(comp);
+  }
+  clusters.sort((a, b) => b.length - a.length);
+  return clusters;
+}
+
+function computeBounds(pts: Pt[]) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/** Aggregate primary doujin zones (`zone.split("-")[0].trim()`) per hall with spatial-clustered convex hulls */
+export function buildPrimaryZones(items: CircleRow[]): PrimaryZone[] {
+  const buckets = new Map<
+    string,
+    {
+      name: string;
+      hall: KnownHall;
+      pts: Pt[];
+      uSum: number;
+      vSum: number;
+      posList: string[];
+      stampCount: number;
+      alipayCount: number;
+    }
+  >();
+  for (const row of items) {
+    const [pos, , zone, hall, flags, u, v] = row;
+    if (hall === "TBD") continue;
+    const primary = (zone ?? "").split("-")[0].trim();
+    if (!primary || primary === "未分区") continue;
+    const pt = resolveCircleGlobal(row);
+    if (!pt) continue;
+    const id = `${hall}::${primary}`;
+    let b = buckets.get(id);
+    if (!b) {
+      b = { name: primary, hall, pts: [], uSum: 0, vSum: 0, posList: [], stampCount: 0, alipayCount: 0 };
+      buckets.set(id, b);
+    }
+    b.pts.push(pt);
+    b.uSum += u;
+    b.vSum += v;
+    b.posList.push(pos);
+    if ((flags & FLAG_STAMP) !== 0) b.stampCount++;
+    if ((flags & FLAG_ALIPAY) !== 0) b.alipayCount++;
+  }
+
+  const zones: PrimaryZone[] = [];
+  for (const [id, b] of buckets) {
+    const clusters = clusterPoints(b.pts, ZONE_CLUSTER_DIST);
+    const main = clusters[0];
+    const hulls = clusters.filter((c) => c.length >= 2).map((c) => buildPaddedHull(c));
+    const cx = +(main.reduce((s, p) => s + p.x, 0) / main.length).toFixed(1);
+    const cy = +(main.reduce((s, p) => s + p.y, 0) / main.length).toFixed(1);
+    const sortedPos = b.posList.sort((a, c) => a.localeCompare(c, "zh-CN"));
+    const span = sortedPos.length > 1 ? `${sortedPos[0]}–${sortedPos[sortedPos.length - 1]}` : sortedPos[0] ?? "";
+    const count = b.pts.length;
+    zones.push({
+      id,
+      name: b.name,
+      hall: b.hall,
+      boothCount: count,
+      stampCount: b.stampCount,
+      alipayCount: b.alipayCount,
+      cx,
+      cy,
+      u: +(b.uSum / count).toFixed(3),
+      v: +(b.vSum / count).toFixed(3),
+      span,
+      suggestedDwellMin: suggestedTourDwell(count),
+      bounds: computeBounds(main),
+      fullBounds: computeBounds(b.pts),
+      hull: hulls[0] ?? [],
+      hulls,
+      toneIndex: hashZoneName(b.name)
+    });
+  }
+
+  zones.sort((a, b) => b.boothCount - a.boothCount || a.name.localeCompare(b.name, "zh-CN"));
+
+  // Deterministic greedy coloring per hall so adjacent primary zones rarely share a hue
+  const placedByHall = new Map<KnownHall, PrimaryZone[]>();
+  for (const z of zones) {
+    const placed = placedByHall.get(z.hall) ?? [];
+    const used = new Set<number>();
+    for (const other of placed) {
+      const gapX = Math.max(0, Math.max(z.bounds.minX - other.bounds.maxX, other.bounds.minX - z.bounds.maxX));
+      const gapY = Math.max(0, Math.max(z.bounds.minY - other.bounds.maxY, other.bounds.minY - z.bounds.maxY));
+      if (Math.hypot(gapX, gapY) < 16) used.add(other.toneIndex);
+    }
+    if (used.has(z.toneIndex)) {
+      for (let off = 1; off < ZONE_TONE_COUNT; off++) {
+        const cand = (z.toneIndex + off) % ZONE_TONE_COUNT;
+        if (!used.has(cand)) {
+          z.toneIndex = cand;
+          break;
+        }
+      }
+    }
+    placed.push(z);
+    placedByHall.set(z.hall, placed);
+  }
+  return zones;
+}
+
 export interface BoothBlock {
   hall: KnownHall;
-  kind: "doujin" | "corp" | "special";
+  kind: "doujin" | "creator" | "indie" | "corp" | "special";
   polygon: Pt[];
+}
+
+interface RawBoothBlocksPack {
+  v: number;
+  blocks: Array<{ hall: KnownHall; kind: BoothBlock["kind"]; polygon: Array<[number, number]> }>;
 }
 
 let boothBlocksPromise: Promise<BoothBlock[]> | null = null;
 
-function insideHall(hall: KnownHall, pts: Pt[]): boolean {
-  const poly = HALLS[hall].polygon;
-  return pts.every((p) => pointInPolygon(p, poly));
-}
-
-function quadInHall(hall: KnownHall, u0: number, v0: number, u1: number, v1: number): Pt[] | null {
-  const pts = [
-    hallToGlobal(hall, u0, v0),
-    hallToGlobal(hall, u1, v0),
-    hallToGlobal(hall, u1, v1),
-    hallToGlobal(hall, u0, v1)
-  ];
-  return insideHall(hall, pts) ? pts : null;
-}
-
-/** 根据 10,148 社团 + 225 企业真实坐标生成各馆物理摊位占位块（保留通道间隙，排除 7.1H 排队馆） */
+/** 直接加载经 GPT-6.3-Astra 从 7 张 7728×3699 CPP 官方单馆图提取并清洗的物理摊位占位多边形 */
 export function loadBoothBlocks(): Promise<BoothBlock[]> {
   if (!boothBlocksPromise) {
-    boothBlocksPromise = Promise.all([loadCircles(), loadEnterprise()]).then(([cp, ep]) => {
-      const blocks: BoothBlock[] = [];
-      const doujinHalls: KnownHall[] = ["1.1H", "2.1H", "3H", "4.1H", "8.1H"];
-      const GX = 26;
-      const GY = 16;
-      const U_MIN = -0.84;
-      const U_MAX = 0.84;
-      const V_MIN = -0.76;
-      const V_MAX = 0.76;
-      const du = (U_MAX - U_MIN) / GX;
-      const dv = (V_MAX - V_MIN) / GY;
-      const padU = du * 0.1;
-      const padV = dv * 0.22;
-
-      const grids = new Map<KnownHall, Uint8Array>();
-      for (const h of doujinHalls) grids.set(h, new Uint8Array(GX * GY));
-
-      for (const row of cp.items) {
-        const h = row[3];
-        if (h === "TBD") continue;
-        const g = grids.get(h);
-        if (!g) continue;
-        const ix = Math.max(0, Math.min(GX - 1, Math.floor(((row[5] - U_MIN) / (U_MAX - U_MIN)) * GX)));
-        const iy = Math.max(0, Math.min(GY - 1, Math.floor(((row[6] - V_MIN) / (V_MAX - V_MIN)) * GY)));
-        g[iy * GX + ix] = 1;
-      }
-
-      for (const h of doujinHalls) {
-        const g = grids.get(h)!;
-        for (let iy = 0; iy < GY; iy++) {
-          let runStart = -1;
-          for (let ix = 0; ix <= GX; ix++) {
-            const occ = ix < GX && g[iy * GX + ix] === 1;
-            if (occ && runStart === -1) {
-              runStart = ix;
-            } else if (!occ && runStart !== -1) {
-              const runEnd = ix;
-              const u0 = U_MIN + runStart * du + padU;
-              const u1 = U_MIN + runEnd * du - padU;
-              const v0 = V_MIN + iy * dv + padV;
-              const v1 = V_MIN + (iy + 1) * dv - padV;
-              const poly = quadInHall(h, u0, v0, u1, v1);
-              if (poly) blocks.push({ hall: h, kind: "doujin", polygon: poly });
-              runStart = -1;
-            }
-          }
-        }
-      }
-
-      for (const b of ep.items) {
-        if (b.hall === "TBD" || b.hall === "7.1H" || b.hall === "NH") continue;
-        const isSpecial = b.series === "CPS";
-        const hu = isSpecial ? 0.048 : 0.032;
-        const hv = isSpecial ? 0.044 : 0.028;
-        const poly = quadInHall(b.hall, b.u - hu, b.v - hv, b.u + hu, b.v + hv);
-        if (poly) {
-          blocks.push({ hall: b.hall, kind: isSpecial ? "special" : "corp", polygon: poly });
-        }
-      }
-
-      return blocks;
-    });
+    boothBlocksPromise = fetch(assetUrl("data/booth_blocks.json"))
+      .then((r) => {
+        if (!r.ok) throw new Error("摊位占位图加载失败");
+        return r.json() as Promise<RawBoothBlocksPack>;
+      })
+      .then((pack) =>
+        pack.blocks.map((b) => ({
+          hall: b.hall,
+          kind: b.kind,
+          polygon: b.polygon.map(([x, y]) => ({ x, y }))
+        }))
+      );
     boothBlocksPromise.catch(() => {
       boothBlocksPromise = null;
     });

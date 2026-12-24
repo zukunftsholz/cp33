@@ -71,6 +71,9 @@ export interface Stop {
   /** 馆内示意坐标：u 沿展馆长轴，v 沿短轴，范围约 [-1, 1] */
   u?: number;
   v?: number;
+  /** 像素实测并仿射标定后的全局底图坐标（优先于 u/v，不受 hallToGlobal 钳位影响） */
+  gx?: number;
+  gy?: number;
   desc?: string;
   sourceUrl?: string;
   sourceLabel?: string;

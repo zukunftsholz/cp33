@@ -37,7 +37,7 @@ function adjust(
 ) {
   const width = el.clientWidth,
     height = el.clientHeight;
-  const zoom = Math.max(1, Math.min(view.zoom * ratio, 10));
+  const zoom = Math.max(1, Math.min(view.zoom * ratio, 24));
   const scale = Math.min(width / MAP_W, (height - (width < 480 ? 48 : 0)) / MAP_H) * zoom;
   const b = panBounds(scale, width, height, insetLeft, insetBottom);
   const nextX = target.x - width / 2 + ((view.x - prev.x + width / 2) * zoom) / view.zoom;
@@ -90,26 +90,46 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
     const height = el.clientHeight;
     if (!width || !height) return;
     let targetPt: Pt | null = null;
-    let targetZoom = 1;
+    let minZoom = 1;
     if (focusedBooth && focusedBooth.hall !== "TBD") {
-      targetPt = hallToGlobal(focusedBooth.hall, focusedBooth.u ?? 0, focusedBooth.v ?? 0);
-      targetZoom = 3.1;
+      targetPt =
+        typeof focusedBooth.gx === "number" && typeof focusedBooth.gy === "number"
+          ? { x: focusedBooth.gx, y: focusedBooth.gy }
+          : hallToGlobal(focusedBooth.hall, focusedBooth.u ?? 0, focusedBooth.v ?? 0);
+      minZoom = focusedBooth.id.startsWith("zone-") ? 2.4 : 3.1;
     } else if (selectedHall && HALLS[selectedHall]) {
       targetPt = HALLS[selectedHall].centroid;
-      targetZoom = 2.25;
+      minZoom = 2.25;
     }
     if (!targetPt) return;
     const baseScale = Math.min(width / MAP_W, (height - (width < 480 ? 48 : 0)) / MAP_H);
-    const scale = baseScale * targetZoom;
+    const yOff = width < 480 ? 20 : 0;
     const desiredScreenX = insetLeft > 0 ? insetLeft + (width - insetLeft) / 2 : width / 2;
     const desiredScreenY = insetBottom > 0 ? (height - insetBottom) / 2 : height / 2;
-    const rawX = desiredScreenX - width / 2 - (targetPt.x - MAP_CENTER.x) * scale;
-    const rawY = desiredScreenY - height / 2 - (targetPt.y - MAP_CENTER.y) * scale;
-    const b = panBounds(scale, width, height, insetLeft, insetBottom);
-    setView({
-      zoom: targetZoom,
-      x: Math.min(b.maxX, Math.max(b.minX, rawX)),
-      y: Math.min(b.maxY, Math.max(b.minY, rawY))
+    setView((v) => {
+      // Preserve deep zoom and avoid jumping when the user clicks a booth/zone already comfortably inside the viewport
+      if (v.zoom >= minZoom) {
+        const curScale = baseScale * v.zoom;
+        const curSx = (targetPt.x - MAP_CENTER.x) * curScale + width / 2 + v.x;
+        const curSy = (targetPt.y - MAP_CENTER.y) * curScale + height / 2 + v.y - yOff;
+        const safeLeft = insetLeft > 0 ? insetLeft + 56 : 56;
+        const safeRight = width - 56;
+        const safeTop = 64;
+        const safeBottom = insetBottom > 0 ? height - insetBottom - 56 : height - 64;
+        if (curSx >= safeLeft && curSx <= safeRight && curSy >= safeTop && curSy <= safeBottom) {
+          return v;
+        }
+      }
+      const targetZoom = Math.max(v.zoom, minZoom);
+      const scale = baseScale * targetZoom;
+      const rawX = desiredScreenX - width / 2 - (targetPt.x - MAP_CENTER.x) * scale;
+      const rawY = desiredScreenY + yOff - height / 2 - (targetPt.y - MAP_CENTER.y) * scale;
+      const b = panBounds(scale, width, height, insetLeft, insetBottom);
+      return {
+        zoom: targetZoom,
+        x: Math.min(b.maxX, Math.max(b.minX, rawX)),
+        y: Math.min(b.maxY, Math.max(b.minY, rawY))
+      };
     });
   }, [mapFocusSeq, focusedBooth, selectedHall, insetLeft, insetBottom]);
   useEffect(() => {
@@ -153,7 +173,7 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
   function up(e: PointerEvent) {
     pointers.current.delete(e.pointerId);
   }
-  const distance = [200, 100, 50, 25, 10, 5].find((m) => (m * unit * view.zoom) / MAP_METERS_PER_UNIT <= 92) ?? 5;
+  const distance = [200, 100, 50, 25, 10, 5, 2].find((m) => (m * unit * view.zoom) / MAP_METERS_PER_UNIT <= 92) ?? 2;
   return (
     <div className={cn("@container relative size-full overflow-hidden rounded-[24px]", className)}>
       <div
@@ -199,7 +219,7 @@ export function CampusMap2D({ className, insetLeft = 0, insetBottom = 0, control
         <MapSvg {...props} view={view} />
       </div>
       <div className={cn("absolute bottom-3 right-3 flex flex-row @min-[480px]:flex-col items-center rounded-full bg-surface-lowest/95 p-1 shadow-soft", controlsClassName)}>
-        <IconButton label="放大地图" variant="ghost" size="sm" disabled={view.zoom >= 10} onClick={() => zoom(1.5)}>
+        <IconButton label="放大地图" variant="ghost" size="sm" disabled={view.zoom >= 24} onClick={() => zoom(1.5)}>
           <Plus />
         </IconButton>
         <IconButton

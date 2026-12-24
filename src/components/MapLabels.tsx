@@ -36,6 +36,8 @@ export interface MapOptions {
   showFacilities?: boolean;
   /** 可视化各馆物理摊位占位块（2D 始终，3D 仅在揭盖后显示） */
   showBooths?: boolean;
+  /** 可视化同人一级分区（专区）凸包与标签（默认开启） */
+  showZones?: boolean;
   /** 显示付费区（示意）与官方入场 / 离场检票口（默认开启） */
   showPaidArea?: boolean;
   compact?: boolean;

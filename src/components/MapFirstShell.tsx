@@ -140,6 +140,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
   const supports3D = useMemo(detectWebGL, []);
   const [showPaidArea, setShowPaidArea] = useState(true);
   const [showBooths, setShowBooths] = useState(true);
+  const [showZones, setShowZones] = useState(true);
   const [showAllGates, setShowAllGates] = useState(false);
   const [showFacilities, setShowFacilities] = useState(true);
   const [showPerimeterGates, setShowPerimeterGates] = useState(true);
@@ -195,6 +196,8 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
       boothCode: focusedBooth.boothCode,
       u: focusedBooth.u,
       v: focusedBooth.v,
+      gx: focusedBooth.gx,
+      gy: focusedBooth.gy,
       sourceLabel: focusedBooth.sourceLabel ?? "CP33 终宣全量数据",
       desc: [
         focusedBooth.zone ? `专区/街道：${focusedBooth.zone}` : "",
@@ -278,6 +281,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             showPaidArea={showPaidArea}
             showFacilities={showFacilities}
             showBooths={showBooths}
+            showZones={showZones}
           />
         )}
       </div>
@@ -499,6 +503,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
         >
           <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full bg-surface-lowest/88 p-1 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/55">
             <Layers className="ml-1.5 mr-0.5 size-3.5 text-on-surface-variant" aria-hidden="true" />
+            <LayerPill active={showZones} onClick={() => setShowZones((v) => !v)}>专区</LayerPill>
             <LayerPill active={showBooths} onClick={() => setShowBooths((v) => !v)}>摊位</LayerPill>
             <LayerPill active={showPaidArea} onClick={() => setShowPaidArea((v) => !v)}>付费区</LayerPill>
             <LayerPill active={showFacilities} onClick={() => setShowFacilities((v) => !v)}>设施</LayerPill>
@@ -559,7 +564,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   leadingIcon={focusedInTrip ? <Check /> : <Plus />}
                   onClick={() => handleAddFocusedBooth(false)}
                 >
-                  {focusedInTrip ? "已在行程 · 编辑" : "加入路线"}
+                  {focusedInTrip ? "编辑" : "加入"}
                 </Button>
                 {!focusedInTrip && (
                   <Button
@@ -567,8 +572,9 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                     variant="tonal"
                     leadingIcon={<Flame />}
                     onClick={() => handleAddFocusedBooth(true)}
+                    className="whitespace-nowrap"
                   >
-                    热门
+                    标记为热门
                   </Button>
                 )}
                 <Button
@@ -676,6 +682,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
 
           {mapMode !== "official" && (
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <LayerPill active={showZones} onClick={() => setShowZones((v) => !v)}>专区</LayerPill>
               <LayerPill active={showBooths} onClick={() => setShowBooths((v) => !v)}>摊位</LayerPill>
               <LayerPill active={showFacilities} onClick={() => setShowFacilities((v) => !v)}>设施</LayerPill>
               <LayerPill active={showPaidArea} onClick={() => setShowPaidArea((v) => !v)}>付费区</LayerPill>

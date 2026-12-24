@@ -298,6 +298,8 @@ export function CommandPalette() {
                 hall: b.hall,
                 u: b.u,
                 v: b.v,
+                gx: b.gx,
+                gy: b.gy,
                 category: b.code === "CPS31" || b.code === "CPG01" ? "stage" : "enterprise",
                 stampCond: b.stamp?.cond,
                 stampPrize: b.stamp?.prize,
@@ -311,7 +313,7 @@ export function CommandPalette() {
     }
     if (circles && hits.length < 8) {
       for (const row of circles) {
-        const [pos, name, zone, hall, flags, u, v, sc] = row;
+        const [pos, name, zone, hall, flags, u, v, sc, gx, gy] = row;
         const hay = normalize(`${pos} ${name} ${zone} ${hall}`);
         if (tokens.every((t) => hay.includes(normalize(t)))) {
           hits.push({
@@ -329,6 +331,8 @@ export function CommandPalette() {
                 hall,
                 u,
                 v,
+                gx,
+                gy,
                 zone,
                 category: pos.startsWith("游") ? "special" : "zone",
                 stampCond: sc,

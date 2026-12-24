@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
   ARCADES,
   COMMERCIAL_RING_BUILDINGS,
@@ -7,7 +7,7 @@ import {
   EXIT_PORTAL_LIST,
   FINAL_FACILITIES,
   FOUNTAIN,
-  PAID_AREA,
+  VISITOR_AREA_FIG2,
   PEAK_DETOUR_4_5,
   HALL_ORDER,
   hallToGlobal,
@@ -27,10 +27,20 @@ import {
   offset,
   type Pt
 } from "../data/map";
-import { loadBoothBlocks, type BoothBlock } from "../lib/boothData";
+import { loadBoothBlocks, type BoothBlock, type PrimaryZone } from "../lib/boothData";
 import { pointsToSvgPath, routePolyline } from "../lib/planner";
 import { useApp } from "../state/AppContext";
 import type { RoutePlan } from "../types";
+import {
+  BOOTH_MID_SCALE,
+  BoothCanvasLayer,
+  pickBoothAt,
+  useMapBoothData,
+  ZoneHullsSvgLayer,
+  ZoneLabelsSvgLayer,
+  zoneToFocusedBooth,
+  type BoothHit
+} from "./MapBoothLayer";
 import { activeGateRoles, MapLabels, type MapOptions } from "./MapLabels";
 import { cn } from "./ui";
 
@@ -39,13 +49,42 @@ export interface MapSvgProps extends MapOptions {
 }
 export const countActiveGates = (plan: RoutePlan) => activeGateRoles(plan).size;
 const outline = (poly: Pt[]) => pointsToSvgPath(poly) + " Z";
+function arrowPoints(from: Pt, to: Pt, len: number, halfW: number, pullback = 0): string {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 0.01) return "";
+  const ux = dx / d;
+  const uy = dy / d;
+  const tipX = to.x - ux * pullback;
+  const tipY = to.y - uy * pullback;
+  const baseX = tipX - ux * len;
+  const baseY = tipY - uy * len;
+  const nx = -uy * halfW;
+  const ny = ux * halfW;
+  const waistX = tipX - ux * (len * 0.72);
+  const waistY = tipY - uy * (len * 0.72);
+  return `${tipX.toFixed(1)},${tipY.toFixed(1)} ${(baseX + nx).toFixed(1)},${(baseY + ny).toFixed(1)} ${waistX.toFixed(1)},${waistY.toFixed(1)} ${(baseX - nx).toFixed(1)},${(baseY - ny).toFixed(1)}`;
+}
 const defaults = { zoom: 1, x: 0, y: 0 };
 
 export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) {
-  const { compact, selectedHall, onSelectHall, showPerimeterGates = true, showPaidArea = true, showFacilities = true, showBooths = true } = options;
+  const {
+    compact,
+    selectedHall,
+    onSelectHall,
+    showPerimeterGates = true,
+    showPaidArea = true,
+    showFacilities = true,
+    showBooths = true,
+    showZones = true
+  } = options;
   const paidVisible = Boolean(showPaidArea) && !compact;
-  const { plan, focusedBooth } = useApp();
+  const { plan, focusedBooth, focusBooth, resolvedTheme } = useApp();
   const [boothBlocks, setBoothBlocks] = useState<BoothBlock[]>([]);
+  const boothData = useMapBoothData(!compact && (showBooths || showZones));
+  const [hoveredHit, setHoveredHit] = useState<BoothHit | null>(null);
+  const hoveredIdRef = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (compact || !showBooths) return;
     let alive = true;
@@ -56,7 +95,9 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
   }, [compact, showBooths]);
   const focusPt =
     focusedBooth && focusedBooth.hall !== "TBD"
-      ? hallToGlobal(focusedBooth.hall, focusedBooth.u ?? 0, focusedBooth.v ?? 0)
+      ? typeof focusedBooth.gx === "number" && typeof focusedBooth.gy === "number"
+        ? { x: focusedBooth.gx, y: focusedBooth.gy }
+        : hallToGlobal(focusedBooth.hall, focusedBooth.u ?? 0, focusedBooth.v ?? 0)
       : null;
   const roles = activeGateRoles(plan);
   const ref = useRef<HTMLDivElement>(null);
@@ -83,15 +124,71 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
     : Math.min(width / MAP_W, (height - (width < 480 ? 48 : 0)) / MAP_H) * view.zoom;
   const left = MAP_CENTER.x - (width / 2 + view.x) / scale;
   const top = MAP_CENTER.y - (height / 2 + view.y - (!compact && width < 480 ? 20 : 0)) / scale;
+  const viewW = width / scale;
+  const viewH = height / scale;
+  const viewBox = { left, top, width: viewW, height: viewH, scale };
   const project = (p: Pt) => ({ x: (p.x - left) * scale, y: (p.y - top) * scale });
   const route = pointsToSvgPath(routePolyline(plan));
   const { x: cx, y: cy } = MAP_CENTER;
   const gateHighlight = options.showAllGates || selectedHall;
+  const boothsInteractive = !compact && showBooths && Boolean(boothData) && scale >= BOOTH_MID_SCALE;
+
+  const setHovered = (next: BoothHit | null) => {
+    const nextId = next?.id ?? null;
+    if (hoveredIdRef.current !== nextId) {
+      hoveredIdRef.current = nextId;
+      setHoveredHit(next);
+    }
+  };
+
+  const clientToGlobal = (clientX: number, clientY: number): Pt | null => {
+    const el = ref.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    return { x: left + (clientX - rect.left) / scale, y: top + (clientY - rect.top) / scale };
+  };
+
+  const handleClickCapture = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!boothsInteractive || !boothData) return;
+    if ((e.target as Element | null)?.closest?.('[role="button"]')) return;
+    const pt = clientToGlobal(e.clientX, e.clientY);
+    if (!pt) return;
+    const hit = pickBoothAt(boothData, pt.x, pt.y, scale);
+    if (hit) {
+      e.stopPropagation();
+      focusBooth(hit.focused);
+    }
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!boothsInteractive || !boothData || e.pointerType === "touch" || e.buttons !== 0) {
+      if (hoveredIdRef.current !== null) setHovered(null);
+      return;
+    }
+    if ((e.target as Element | null)?.closest?.('[role="button"]')) {
+      setHovered(null);
+      return;
+    }
+    const pt = clientToGlobal(e.clientX, e.clientY);
+    if (!pt) return;
+    setHovered(pickBoothAt(boothData, pt.x, pt.y, scale));
+  };
+
+  const handleSelectZone = (z: PrimaryZone) => {
+    focusBooth(zoneToFocusedBooth(z));
+  };
+
   return (
-    <div ref={ref} className={surface}>
+    <div
+      ref={ref}
+      className={cn(surface, hoveredHit && boothsInteractive && "cursor-pointer")}
+      onClickCapture={handleClickCapture}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => setHovered(null)}
+    >
       <svg
         className="absolute inset-0 size-full"
-        viewBox={[left, top, width / scale, height / scale].join(" ")}
+        viewBox={[left, top, viewW, viewH].join(" ")}
         aria-label="国家会展中心（上海）0 米层示意图"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -168,14 +265,14 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
         ))}
         {paidVisible && (
           <path
-            d={outline(PAID_AREA)}
+            d={outline(VISITOR_AREA_FIG2)}
             fill="var(--map-paid-fill)"
             stroke="var(--map-paid-stroke)"
             strokeWidth="1.6"
             strokeDasharray="8 6"
             strokeLinejoin="round"
           >
-            <title>付费区（示意）</title>
+            <title>游客活动区域 / 付费区（终宣图 2/7 灰虚线，非实测检票围栏）</title>
           </path>
         )}
         {LANDMARK_BLOCKS.map((b) => (
@@ -240,17 +337,31 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
                 <g pointerEvents="none">
                   {boothBlocks
                     .filter((b) => b.hall === id)
-                    .map((b, idx) => (
-                      <path
-                        key={`${id}-bb-${idx}`}
-                        d={outline(b.polygon)}
-                        fill={b.kind === "special" ? "var(--md-tertiary)" : tone + "-stroke)"}
-                        fillOpacity={b.kind === "special" ? 0.34 : b.kind === "corp" ? 0.28 : 0.24}
-                        stroke={b.kind === "special" ? "var(--md-tertiary)" : tone + "-stroke)"}
-                        strokeWidth={Math.min(0.85, 0.75 / Math.max(1, scale * 0.5))}
-                        strokeOpacity={b.kind === "special" ? 0.72 : 0.55}
-                      />
-                    ))}
+                    .map((b, idx) => {
+                      const fill =
+                        b.kind === "special"
+                          ? "var(--md-tertiary)"
+                          : b.kind === "indie"
+                            ? "var(--md-error)"
+                            : b.kind === "creator"
+                              ? "var(--md-secondary)"
+                              : b.kind === "corp"
+                                ? "var(--md-primary)"
+                                : tone + "-stroke)";
+                      const fillOp =
+                        b.kind === "special" ? 0.36 : b.kind === "indie" ? 0.34 : b.kind === "creator" ? 0.32 : b.kind === "corp" ? 0.32 : 0.28;
+                      return (
+                        <path
+                          key={`${id}-bb-${idx}`}
+                          d={outline(b.polygon)}
+                          fill={fill}
+                          fillOpacity={fillOp}
+                          stroke={fill}
+                          strokeWidth={Math.min(0.9, 0.72 / Math.max(1, scale * 0.5))}
+                          strokeOpacity={0.72}
+                        />
+                      );
+                    })}
                 </g>
               )}
               {!compact &&
@@ -280,6 +391,15 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
             </g>
           );
         })}
+        {!compact && showZones && boothData && (
+          <ZoneHullsSvgLayer
+            zones={boothData.zones}
+            viewBox={viewBox}
+            focusedBooth={focusedBooth}
+            selectedHall={selectedHall}
+            onSelectZone={handleSelectZone}
+          />
+        )}
         {!compact &&
           showPerimeterGates &&
           PERIMETER_GATES.map((g) => (
@@ -301,6 +421,25 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
               <title>{e.note}</title>
             </circle>
           ))}
+      </svg>
+      {!compact && showBooths && boothData && (
+        <BoothCanvasLayer
+          data={boothData}
+          viewBox={viewBox}
+          screenWidth={width}
+          screenHeight={height}
+          focusedBooth={focusedBooth}
+          hoveredHit={boothsInteractive ? hoveredHit : null}
+          resolvedTheme={resolvedTheme}
+        />
+      )}
+      <svg
+        className="pointer-events-none absolute inset-0 size-full"
+        viewBox={[left, top, viewW, viewH].join(" ")}
+        aria-hidden="true"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
         {plan.legs.length > 0 && (
           <g fill="none" pointerEvents="none">
             <path
@@ -330,44 +469,89 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
           ENTRY_CHANNEL_LIST.map((cp) => {
             const col = `var(--map-entry-${cp.id})`;
             const active = cp.id === plan.entryChannel;
+            const pts = cp.crossing;
+            const tipLen = active ? 22 : 17;
+            const tipW = active ? 10.5 : 8.2;
+            const arrows: Array<[Pt, Pt, number]> = [];
+            if (pts.length >= 2) {
+              // End arrow pointing INTO the venue
+              arrows.push([pts[pts.length - 2], pts[pts.length - 1], 0.5]);
+              if (cp.id === "regular" && pts.length > 4) {
+                arrows.push([pts[0], pts[1], 4]);
+                const mid = Math.floor(pts.length / 2);
+                arrows.push([pts[mid - 1], pts[mid], 0]);
+              } else {
+                const midPt = { x: (pts[0].x + pts[pts.length - 1].x) / 2, y: (pts[0].y + pts[pts.length - 1].y) / 2 };
+                arrows.push([pts[0], midPt, 0]);
+              }
+            }
             return (
-              <g key={`portal-${cp.id}`} pointerEvents="none" opacity={active ? 1 : 0.36}>
-                <title>{cp.label}（CP33 官方入场路线）：{cp.portal}</title>
+              <g key={`portal-${cp.id}`} pointerEvents="none" opacity={active ? 1 : 0.78}>
+                <title>{cp.label}：{cp.portal}</title>
                 <path
-                  d={pointsToSvgPath(cp.crossing)}
+                  d={pointsToSvgPath(pts)}
                   fill="none"
                   stroke={col}
-                  strokeWidth={active ? 4.4 : 2.6}
-                  strokeDasharray="2.4 3.2"
+                  strokeWidth={active ? 4.4 : 3.0}
+                  strokeDasharray="3 3.4"
                   strokeLinecap="round"
                 />
-                <circle cx={cp.outside.x} cy={cp.outside.y} r={active ? 4 : 2.8} fill="var(--map-hub)" stroke={col} strokeWidth="2" />
-                <circle cx={cp.inside.x} cy={cp.inside.y} r={active ? 5.6 : 4} fill={col} stroke="var(--map-hub)" strokeWidth="2" />
+                <circle cx={cp.outside.x} cy={cp.outside.y} r={active ? 4.5 : 3.2} fill="var(--map-hub)" stroke={col} strokeWidth="2.2" />
+                {arrows.map(([a, b, pb], i) => (
+                  <polygon
+                    key={i}
+                    points={arrowPoints(a, b, i === 0 ? tipLen : tipLen * 0.86, i === 0 ? tipW : tipW * 0.86, pb)}
+                    fill={col}
+                    stroke="var(--map-hub)"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                ))}
               </g>
             );
           })}
         {paidVisible &&
           EXIT_PORTAL_LIST.map((ex) => {
             const active = plan.returnLeg?.exitPortal === ex.id;
+            const pts = ex.crossing;
+            const tipLen = active ? 22 : 17;
+            const tipW = active ? 10.5 : 8.2;
+            const arrows: Array<[Pt, Pt, number]> = [];
+            if (pts.length >= 2) {
+              arrows.push([pts[pts.length - 2], pts[pts.length - 1], 0]);
+              if (Math.hypot(ex.outside.x - ex.inside.x, ex.outside.y - ex.inside.y) > 45) {
+                const midPt = { x: (pts[0].x + pts[pts.length - 1].x) / 2, y: (pts[0].y + pts[pts.length - 1].y) / 2 };
+                arrows.push([pts[0], midPt, 0]);
+              }
+            }
             return (
-              <g key={`exit-${ex.id}`} pointerEvents="none" opacity={active ? 1 : 0.36}>
-                <title>{ex.label}（CP33 官方离场路线）：{ex.portal}</title>
+              <g key={`exit-${ex.id}`} pointerEvents="none" opacity={active ? 1 : 0.82}>
+                <title>{ex.label}：{ex.portal}</title>
                 <path
-                  d={pointsToSvgPath(ex.crossing)}
+                  d={pointsToSvgPath(pts)}
                   fill="none"
                   stroke="var(--map-exit)"
-                  strokeWidth={active ? 3.8 : 2.4}
-                  strokeDasharray="1.6 3.6"
+                  strokeWidth={active ? 4.2 : 2.8}
+                  strokeDasharray="2.4 3.4"
                   strokeLinecap="round"
                 />
-                <circle cx={ex.inside.x} cy={ex.inside.y} r={active ? 5 : 3.6} fill="var(--map-hub)" stroke="var(--map-exit)" strokeWidth="2.2" />
-                <circle cx={ex.outside.x} cy={ex.outside.y} r={active ? 3.6 : 2.6} fill="var(--map-exit)" stroke="var(--map-hub)" strokeWidth="1.6" />
+                <circle cx={ex.inside.x} cy={ex.inside.y} r={active ? 4.8 : 3.5} fill="var(--map-hub)" stroke="var(--map-exit)" strokeWidth="2.2" />
+                {arrows.map(([a, b, pb], i) => (
+                  <polygon
+                    key={i}
+                    points={arrowPoints(a, b, i === 0 ? tipLen : tipLen * 0.86, i === 0 ? tipW : tipW * 0.86, pb)}
+                    fill="var(--map-exit)"
+                    stroke="var(--map-hub)"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                ))}
               </g>
             );
           })}
         {paidVisible && (
           <g pointerEvents="none">
-            <title>散场高峰 4/5 馆间通道关闭后，可沿中央广场西侧绿色虚线绕行通行 4 馆 ↔ 5 馆（终宣图2）</title>
+            <title>散场高峰 4/5 馆间通道关闭后，可沿中央广场西侧绿色虚线双向绕行通行 4 馆 ↔ 5 馆（终宣图2）</title>
             <path
               d={pointsToSvgPath(PEAK_DETOUR_4_5)}
               fill="none"
@@ -376,6 +560,24 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
               strokeDasharray="5 4"
               strokeLinecap="round"
             />
+            {PEAK_DETOUR_4_5.length >= 2 && (
+              <>
+                <polygon
+                  points={arrowPoints(PEAK_DETOUR_4_5[1], PEAK_DETOUR_4_5[0], 14, 7)}
+                  fill="#1E8E3E"
+                  stroke="var(--map-hub)"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <polygon
+                  points={arrowPoints(PEAK_DETOUR_4_5[PEAK_DETOUR_4_5.length - 2], PEAK_DETOUR_4_5[PEAK_DETOUR_4_5.length - 1], 14, 7)}
+                  fill="#1E8E3E"
+                  stroke="var(--map-hub)"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+              </>
+            )}
           </g>
         )}
         {!compact &&
@@ -409,13 +611,13 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
                 {scale >= 0.95 && (
                   <text
                     x={fac.point.x}
-                    y={fac.point.y - Math.max(6, 7 / scale)}
+                    y={fac.point.y - 9 / scale}
                     textAnchor="middle"
-                    fontSize={Math.max(6.5, 9.5 / scale)}
+                    fontSize={10 / scale}
                     fontWeight="800"
                     fill="var(--map-hall-text)"
                     stroke="var(--map-hub)"
-                    strokeWidth={Math.max(1.8, 2.6 / scale)}
+                    strokeWidth={2.4 / scale}
                     paintOrder="stroke"
                   >
                     {fac.label}
@@ -427,15 +629,26 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
         {!compact && focusPt && focusedBooth && (
           <g pointerEvents="none">
             <title>定位：{focusedBooth.boothCode ? `${focusedBooth.boothCode} ` : ""}{focusedBooth.name}</title>
-            <circle cx={focusPt.x} cy={focusPt.y} r={Math.max(11, 20 / scale)} fill="var(--md-tertiary)" opacity="0.26">
-              <animate attributeName="r" values={`${Math.max(9, 14 / scale)};${Math.max(20, 32 / scale)};${Math.max(9, 14 / scale)}`} dur="1.8s" repeatCount="indefinite" />
+            <circle cx={focusPt.x} cy={focusPt.y} r={18 / scale} fill="var(--md-tertiary)" opacity="0.26">
+              <animate attributeName="r" values={`${12 / scale};${28 / scale};${12 / scale}`} dur="1.8s" repeatCount="indefinite" />
               <animate attributeName="opacity" values="0.42;0.04;0.42" dur="1.8s" repeatCount="indefinite" />
             </circle>
-            <circle cx={focusPt.x} cy={focusPt.y} r={Math.max(5.5, 8.5 / scale)} fill="var(--md-tertiary)" stroke="var(--map-hub)" strokeWidth={Math.max(1.8, 2.6 / scale)} />
-            <circle cx={focusPt.x} cy={focusPt.y} r={Math.max(2, 3 / scale)} fill="var(--md-on-tertiary)" />
+            <circle cx={focusPt.x} cy={focusPt.y} r={7.5 / scale} fill="var(--md-tertiary)" stroke="var(--map-hub)" strokeWidth={2.2 / scale} />
+            <circle cx={focusPt.x} cy={focusPt.y} r={2.6 / scale} fill="var(--md-on-tertiary)" />
           </g>
         )}
       </svg>
+      {!compact && showZones && boothData && (
+        <ZoneLabelsSvgLayer
+          zones={boothData.zones}
+          viewBox={viewBox}
+          screenWidth={width}
+          screenHeight={height}
+          focusedBooth={focusedBooth}
+          selectedHall={selectedHall}
+          onSelectZone={handleSelectZone}
+        />
+      )}
       <MapLabels {...options} plan={plan} view={{ width, height, scale, project }} />
     </div>
   );

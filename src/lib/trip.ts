@@ -70,9 +70,13 @@ export function sanitizeStop(raw: unknown): Stop | null {
   const uid = asString(r.uid, makeUid(poiId ?? "stop")).slice(0, 100);
   let u = typeof r.u === "number" && Number.isFinite(r.u) ? clampNumber(r.u, -1, 1, 0) : undefined;
   let v = typeof r.v === "number" && Number.isFinite(r.v) ? clampNumber(r.v, -1, 1, 0) : undefined;
+  let gx = typeof r.gx === "number" && Number.isFinite(r.gx) ? r.gx : undefined;
+  let gy = typeof r.gy === "number" && Number.isFinite(r.gy) ? r.gy : undefined;
   if (hall === "TBD") {
     u = undefined;
     v = undefined;
+    gx = undefined;
+    gy = undefined;
   }
   return {
     uid,
@@ -84,6 +88,8 @@ export function sanitizeStop(raw: unknown): Stop | null {
     boothCode: typeof r.boothCode === "string" && r.boothCode ? r.boothCode.slice(0, 40) : poi?.boothCode,
     u,
     v,
+    gx,
+    gy,
     desc: typeof r.desc === "string" ? r.desc.slice(0, 1200) : poi?.desc,
     sourceUrl: typeof r.sourceUrl === "string" ? r.sourceUrl.slice(0, 500) : poi?.sourceUrl,
     sourceLabel: typeof r.sourceLabel === "string" ? r.sourceLabel.slice(0, 120) : poi?.sourceLabel,
@@ -208,6 +214,8 @@ export function compactTripForShare(trip: TripState): unknown {
         o: stop.boothCode,
         x: stop.u,
         y: stop.v,
+        gx: stop.gx,
+        gy: stop.gy,
         e: stop.verified,
         r: stop.priority,
         w: stop.dwellMin,
@@ -243,6 +251,8 @@ export function uncompactTrip(raw: unknown): unknown {
       boothCode: s.o,
       u: s.x,
       v: s.y,
+      gx: s.gx,
+      gy: s.gy,
       verified: s.e,
       priority: s.r,
       dwellMin: s.w,

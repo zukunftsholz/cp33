@@ -108,6 +108,9 @@ export const UNIT_METERS = MAP_METERS_PER_UNIT;
 
 export function stopCoord(stop: Stop): Point | null {
   if (stop.hall === "TBD") return null;
+  if (typeof stop.gx === "number" && Number.isFinite(stop.gx) && typeof stop.gy === "number" && Number.isFinite(stop.gy)) {
+    return { x: stop.gx, y: stop.gy };
+  }
   const anchor = resolveBlockAnchor(stop.block, stop.uid || stop.poiId || stop.name);
   const u = stop.u ?? anchor.u;
   const v = stop.v ?? anchor.v;

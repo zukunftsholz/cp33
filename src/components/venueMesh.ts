@@ -283,10 +283,25 @@ export function paidMesh(
     coser: c.tones.amber,
     vip: c.tones.teal
   };
+  function arrow3D(from: Pt, to: Pt, len: number, halfW: number, y: number, color: string) {
+    const u = dir(from, to);
+    const v = normal(u);
+    const base = offset(to, u, -len);
+    const waist = offset(to, u, -len * 0.72);
+    b.face([to, offset(base, v, halfW), waist, offset(base, v, -halfW)], y, color);
+  }
   for (const cp of ENTRY_CHANNEL_LIST) {
     const col = colors[cp.id];
     const active = !activeChannel || cp.id === activeChannel;
-    b.path(cp.crossing, active ? 6.2 : 2.8, active ? 0.68 : 0.62, col);
+    b.path(cp.crossing, active ? 5.4 : 2.8, active ? 0.78 : 0.72, col);
+    if (cp.crossing.length >= 2) {
+      arrow3D(cp.crossing[cp.crossing.length - 2], cp.crossing[cp.crossing.length - 1], active ? 24 : 18, active ? 12 : 9, 0.9, col);
+      if (cp.id === "regular") {
+        arrow3D(cp.crossing[0], cp.crossing[1], 20, 10, 0.9, col);
+      } else {
+        arrow3D(cp.crossing[0], mix(cp.crossing[0], cp.crossing[cp.crossing.length - 1], 0.55), 18, 9, 0.9, col);
+      }
+    }
     if (!active) continue;
     const prev = cp.crossing[cp.crossing.length - 2] ?? cp.outside;
     const mid = mix(prev, cp.inside, 0.5);
@@ -298,10 +313,13 @@ export function paidMesh(
     b.post(p1, 1.4, 0.55, 6.4, c.metal);
     b.bar(p0, p1, 1.3, 5.9, 6.8, col);
   }
-  // 往届离场出口：独立棕色，与金色围栏区分；当前选中出口加粗并带立柱
+  // 离场出口：独立暖棕色 + 向外箭头
   for (const ex of EXIT_PORTAL_LIST) {
     const active = ex.id === activeExit;
-    b.path(ex.crossing, active ? 5 : 1.9, active ? 0.7 : 0.62, c.exit);
+    b.path(ex.crossing, active ? 5 : 2.2, active ? 0.8 : 0.72, c.exit);
+    if (ex.crossing.length >= 2) {
+      arrow3D(ex.crossing[ex.crossing.length - 2], ex.crossing[ex.crossing.length - 1], active ? 24 : 18, active ? 12 : 9, 0.92, c.exit);
+    }
     if (active) {
       b.post(ex.inside, 1.2, 0.55, 5.4, c.metal);
       b.post(ex.outside, 1.2, 0.55, 5.4, c.metal);
@@ -525,14 +543,32 @@ export function boothBlocksMesh(blocks: BoothBlock[], c: Palette, dark: boolean)
   for (const block of blocks) {
     const hall = HALLS[block.hall];
     if (!hall || block.hall === "7.1H") continue;
-    const accent = block.kind === "special" ? c.route : c.tones[hall.tone];
+    const accent =
+      block.kind === "special"
+        ? c.route
+        : block.kind === "indie"
+          ? "#e05a4f"
+          : block.kind === "creator"
+            ? c.tones.amber
+            : block.kind === "corp"
+              ? c.tones.teal
+              : c.tones[hall.tone];
     const topColor = dark
-      ? new Color(accent).lerp(new Color("#001a2e"), block.kind === "special" ? 0.25 : 0.42).getStyle()
-      : new Color(accent).lerp(new Color("#ffffff"), block.kind === "special" ? 0.28 : 0.48).getStyle();
+      ? new Color(accent).lerp(new Color("#001a2e"), block.kind === "special" ? 0.2 : 0.36).getStyle()
+      : new Color(accent).lerp(new Color("#ffffff"), block.kind === "special" ? 0.24 : 0.42).getStyle();
     const wallColor = dark
-      ? new Color(accent).multiplyScalar(block.kind === "special" ? 0.58 : 0.42).getStyle()
-      : new Color(accent).lerp(new Color("#0e2b42"), 0.22).getStyle();
-    const high = block.kind === "special" ? 6.2 : block.kind === "corp" ? 4.4 : 3.2;
+      ? new Color(accent).multiplyScalar(block.kind === "special" ? 0.58 : 0.44).getStyle()
+      : new Color(accent).lerp(new Color("#0e2b42"), 0.26).getStyle();
+    const high =
+      block.kind === "special"
+        ? 6.4
+        : block.kind === "corp"
+          ? 4.8
+          : block.kind === "indie"
+            ? 3.8
+            : block.kind === "creator"
+              ? 3.5
+              : 3.1;
     b.solid(block.polygon, 0.74, high, wallColor, topColor);
   }
   return b.finish();

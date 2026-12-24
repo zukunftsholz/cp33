@@ -345,6 +345,8 @@ export default function ExplorePage() {
       boothCode: t.span || undefined,
       u: t.u,
       v: t.v,
+      gx: t.gx,
+      gy: t.gy,
       sourceLabel: "CP33 专区/街道巡礼聚合",
       desc: [
         `${t.boothCount} 个摊位`,
@@ -369,6 +371,8 @@ export default function ExplorePage() {
       hall: t.hall,
       u: t.u,
       v: t.v,
+      gx: t.gx,
+      gy: t.gy,
       zone: `${t.boothCount} 摊 · 建议 ${t.suggestedDwellMin} 分`,
       category: "zone"
     });
@@ -380,7 +384,7 @@ export default function ExplorePage() {
   }
 
   function addCircleToTrip(row: CircleRow, asHot = false) {
-    const [pos, name, zone, hall, flags, u, v, sc] = row;
+    const [pos, name, zone, hall, flags, u, v, sc, gx, gy] = row;
     const existingUid = tripStopByCode.get(norm(pos));
     if (existingUid) {
       openEditStop(existingUid);
@@ -397,6 +401,8 @@ export default function ExplorePage() {
       boothCode: pos,
       u,
       v,
+      gx,
+      gy,
       sourceLabel: flags & FLAG_FIG10_ONLY ? "CP33 终宣图10" : "CPP 社团列表 & 终宣馆图",
       desc: [zone ? `专区/街道：${zone}` : "", ...tags].filter(Boolean).join(" · "),
       priority: asHot ? "must" : "normal",
@@ -410,6 +416,8 @@ export default function ExplorePage() {
       hall,
       u,
       v,
+      gx,
+      gy,
       zone,
       category: pos.startsWith("游") ? "special" : "zone",
       stampCond: sc,
@@ -435,6 +443,8 @@ export default function ExplorePage() {
       boothCode: b.code,
       u: b.u,
       v: b.v,
+      gx: b.gx,
+      gy: b.gy,
       sourceLabel: "CP33 终宣图9 & 单馆超清图",
       desc: [b.stamp ? `集章：${b.stamp.cond} → ${b.stamp.prize}` : "", b.alipay ? "支付宝碰一下兑换点" : ""].filter(Boolean).join(" · "),
       priority: asHot ? "must" : b.stamp ? "high" : "normal",
@@ -448,6 +458,8 @@ export default function ExplorePage() {
       hall: b.hall,
       u: b.u,
       v: b.v,
+      gx: b.gx,
+      gy: b.gy,
       category: b.code === "CPS31" || b.code === "CPG01" ? "stage" : "enterprise",
       stampCond: b.stamp?.cond,
       stampPrize: b.stamp?.prize,
@@ -664,6 +676,8 @@ export default function ExplorePage() {
                     hall: topMatchingTour.hall,
                     u: topMatchingTour.u,
                     v: topMatchingTour.v,
+                    gx: topMatchingTour.gx,
+                    gy: topMatchingTour.gy,
                     zone: `${topMatchingTour.boothCount} 摊 · 建议 ${topMatchingTour.suggestedDwellMin} 分`,
                     category: "zone"
                   })
@@ -707,7 +721,7 @@ export default function ExplorePage() {
             <>
               <div className="space-y-1.5">
                 {circleResults.slice(0, visibleCount).map((row) => {
-                  const [pos, name, zone, hall, flags, u, v, sc] = row;
+                  const [pos, name, zone, hall, flags, u, v, sc, gx, gy] = row;
                   const existingUid = tripStopByCode.get(norm(pos));
                   const isFocused = focusedBooth?.id === `cir-${pos}`;
                   return (
@@ -731,6 +745,8 @@ export default function ExplorePage() {
                             hall,
                             u,
                             v,
+                            gx,
+                            gy,
                             zone,
                             category: pos.startsWith("游") ? "special" : "zone",
                             stampCond: sc,
@@ -768,9 +784,9 @@ export default function ExplorePage() {
                             type="button"
                             onClick={() => addCircleToTrip(row, true)}
                             title="标记为热门优先并加入行程"
-                            className="state-layer inline-flex h-5.5 items-center gap-0.5 rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-primary hover:bg-primary-container"
+                            className="state-layer inline-flex h-5.5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-primary hover:bg-primary-container"
                           >
-                            <Flame className="size-2.5" /> 热门
+                            <Flame className="size-2.5 shrink-0" /> 标记为热门
                           </button>
                         )}
                       </div>
@@ -830,6 +846,8 @@ export default function ExplorePage() {
                             hall: t.hall,
                             u: t.u,
                             v: t.v,
+                            gx: t.gx,
+                            gy: t.gy,
                             zone: `${t.boothCount} 摊 · 建议 ${t.suggestedDwellMin} 分`,
                             category: "zone"
                           })
@@ -883,9 +901,9 @@ export default function ExplorePage() {
                               type="button"
                               onClick={() => addTourToTrip(t, true)}
                               title="标记热门优先并加入巡礼"
-                              className="state-layer inline-flex h-5.5 items-center gap-0.5 rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-primary hover:bg-primary-container"
+                              className="state-layer inline-flex h-5.5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-primary hover:bg-primary-container"
                             >
-                              <Flame className="size-2.5" /> 热门
+                              <Flame className="size-2.5 shrink-0" /> 标记为热门
                             </button>
                           )}
                         </div>
@@ -934,6 +952,8 @@ export default function ExplorePage() {
                       hall: b.hall,
                       u: b.u,
                       v: b.v,
+                      gx: b.gx,
+                      gy: b.gy,
                       category: b.code === "CPS31" || b.code === "CPG01" ? "stage" : "enterprise",
                       stampCond: b.stamp?.cond,
                       stampPrize: b.stamp?.prize,
@@ -972,9 +992,9 @@ export default function ExplorePage() {
                       type="button"
                       onClick={() => addEnterpriseToTrip(b, true)}
                       title="标记热门优先并加入行程"
-                      className="state-layer inline-flex h-5.5 items-center gap-0.5 rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-primary hover:bg-primary-container"
+                      className="state-layer inline-flex h-5.5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-primary hover:bg-primary-container"
                     >
-                      <Flame className="size-2.5" /> 热门
+                      <Flame className="size-2.5 shrink-0" /> 标记为热门
                     </button>
                   )}
                 </div>

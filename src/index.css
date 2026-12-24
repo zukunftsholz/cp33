@@ -102,6 +102,14 @@
   --map-path-text: #3a5c73;
   --map-path-halo: #f4fbfe;
   --map-on-surface-muted: #55748a;
+  --zone-0: #0d74a8;
+  --zone-1: #cc520e;
+  --zone-2: #0d7356;
+  --zone-3: #a86500;
+  --zone-4: #3b5998;
+  --zone-5: #9c3d54;
+  --zone-6: #4b6f2a;
+  --zone-7: #5c4b8a;
   --focus-ring: #0d74a8;
   --shadow-color: 12 42 64;
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -208,6 +216,14 @@
   --map-path-text: #7cc6e8;
   --map-path-halo: #000000;
   --map-on-surface-muted: #5ca7cf;
+  --zone-0: #7cd4fa;
+  --zone-1: #ff944d;
+  --zone-2: #42e6a4;
+  --zone-3: #ffd266;
+  --zone-4: #8cb4ff;
+  --zone-5: #ff8ea8;
+  --zone-6: #a5e070;
+  --zone-7: #c2a8ff;
   --focus-ring: #7cd4fa;
   --shadow-color: 0 0 0;
 }

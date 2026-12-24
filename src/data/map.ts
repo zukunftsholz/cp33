@@ -931,26 +931,36 @@ export const ENTRY_CHECKPOINTS: Record<EntryChannel, EntryCheckpoint> = {
     label: "普通票入口（7.1H 安检检票）",
     short: "普票入口",
     portal: "7.1H 馆内蛇形排队 + 安检检票 · 官方蓝色路线：南广场 → 7.1H 南端入馆蛇形折返 → 7.1H 西北内口出至中央广场",
-    inside: { x: 626, y: 694 },
-    outside: { x: 742, y: 1022 },
+    inside: { x: 590, y: 755 },
+    outside: { x: 756, y: 1024 },
     crossing: [
-      { x: 742, y: 1022 },
-      { x: 740, y: 988 },
-      { x: 608, y: 856 },
-      { x: 622, y: 840 },
-      { x: 760, y: 978 },
-      { x: 778, y: 960 },
-      { x: 632, y: 814 },
-      { x: 650, y: 796 },
-      { x: 798, y: 944 },
-      { x: 812, y: 928 },
-      { x: 656, y: 772 },
-      { x: 620, y: 716 },
-      { x: 626, y: 694 }
+      { x: 756, y: 1024 },
+      { x: 716.0, y: 978.2 },
+      { x: 796.3, y: 897.9 },
+      { x: 786.9, y: 888.5 },
+      { x: 706.6, y: 968.8 },
+      { x: 698.7, y: 960.8 },
+      { x: 778.9, y: 880.6 },
+      { x: 769.0, y: 870.6 },
+      { x: 688.7, y: 950.9 },
+      { x: 679.1, y: 941.3 },
+      { x: 759.4, y: 861.0 },
+      { x: 749.9, y: 851.6 },
+      { x: 669.6, y: 931.8 },
+      { x: 658.4, y: 920.6 },
+      { x: 738.7, y: 840.4 },
+      { x: 730.3, y: 831.9 },
+      { x: 650.0, y: 912.2 },
+      { x: 640.2, y: 902.4 },
+      { x: 720.5, y: 822.1 },
+      { x: 713.3, y: 815.0 },
+      { x: 681.2, y: 847.2 },
+      { x: 610.7, y: 776.7 },
+      { x: 590, y: 755 }
     ],
     ringEnd: 24,
     ringAnchor: 24,
-    spur: [MIDDLE_RING[24], { x: 742, y: 1022 }],
+    spur: [MIDDLE_RING[24], { x: 756, y: 1024 }],
     metro: "2 号线 5 / 6 号口（终点站已延长，注意提前下车）",
     dropOff: "网约车 / 出租车：盈港东路（官方普通票推荐下客点）",
     parking: "进博会 P3 地面停车场（普通票推荐；蟠秀路与会恒路交叉口东 140 m）",
@@ -1068,8 +1078,8 @@ export const EXIT_PORTALS: Record<ExitPortalId, ExitPortal> = {
     inside: { x: 294, y: 912 },
     outside: { x: 282, y: 925 },
     crossing: [{ x: 294, y: 912 }, { x: 282, y: 925 }],
-    ringEnd: 28,
-    spur: [MIDDLE_RING[28], { x: 350, y: 994 }, { x: 282, y: 925 }],
+    ringEnd: 36,
+    spur: [MIDDLE_RING[36], { x: 151, y: 812 }, { x: 175, y: 821 }, { x: 282, y: 925 }],
     openWhen: "after15",
     transit:
       "接驳车 / 2 号线 9 号口（经天桥 → 国展 P2 停车场，15:00–19:00；接驳车 15:00 起） · 15:00 左右启用",
@@ -1148,9 +1158,20 @@ export const PAID_AREA: Pt[] = xy(
   347,614, 324,612, 240,526, 182,468
 );
 
-/** 付费区说明（简洁终宣口径） */
+/** 图2/图7 灰虚线「游客活动区域」像素描点（仅作展示图层；与路由掩码 PAID_AREA 分离） */
+export const VISITOR_AREA_FIG2: Pt[] = xy(
+  175.1,455.6, 386.6,243.9, 396.2,241.7, 404.6,247.2, 477.7,320.2,
+  485.8,325.8, 640.6,325.8, 650.1,323.9, 730.5,243.9, 740.1,241.6,
+  748.6,247.3, 952.9,451.6, 958.5,460.0, 956.3,469.5, 871.0,555.1,
+  871.5,713.1, 951.2,793.7, 957.7,801.6, 957.5,811.5, 746.5,1023.5,
+  737.4,1027.3, 728.3,1023.0, 647.9,943.1, 637.9,942.3, 483.4,943.1,
+  403.0,1023.1, 394.0,1027.3, 384.9,1023.3, 174.0,811.3, 174.0,801.4,
+  253.2,720.5, 254.5,710.6, 254.5,549.2, 178.9,473.6, 173.2,465.2
+);
+
+/** 付费区说明（按 Astra 复核：区分展示线与路由掩码） */
 export const PAID_AREA_NOTE =
-  "按 CP33 终宣《全馆地图》蓝虚线「游客活动区域」：包绕 1.1–6.1H、8.1H、中央广场及 7.1H（涂灰安检/缓冲区）；NH 未绘制于终宣图。";
+  "图2、图7灰虚线为游客活动区域示意，非检票围栏；付费区仅为路线估算，7.1H 用于安检缓冲，NH 不据此开放。";
 
 /** 入场依据（简洁终宣口径） */
 export const CP33_ENTRY_REFERENCE =
@@ -1263,13 +1284,11 @@ export const HARD_OBSTACLE_POLYGONS: Pt[][] = [
  * 图2《全馆地图》明确绘制的散场高峰绕行线（绿色虚线）：
  * 4.1H–5.1H 馆间通道在散场高峰关闭后，可沿中央广场西侧外缘弧形绕行通行 4 馆 ↔ 5 馆。
  */
-export const PEAK_DETOUR_4_5: Pt[] = [
-  { x: 430, y: 598 },
-  { x: 454, y: 610 },
-  { x: 462, y: 635.5 },
-  { x: 454, y: 660 },
-  { x: 430, y: 672 }
-];
+export const PEAK_DETOUR_4_5: Pt[] = xy(
+  471.1,542.1, 482.6,551.4, 478.9,567.1, 471.7,582.0, 465.3,597.2,
+  461.1,613.1, 459.6,629.7, 460.4,646.0, 463.7,662.1, 469.2,677.7,
+  475.9,692.8, 481.4,708.2, 478.4,723.9
+);
 
 export interface VenueFacilityPin {
   id: string;
@@ -1280,25 +1299,25 @@ export interface VenueFacilityPin {
   detail: string;
 }
 
-/** 图7《场内设施&餐饮》与 CPP 7728×3699 单馆图确认的关键功能点位 */
+/** 经 GPT-6.3-Astra 仿射标定后的功能点位（11 处单馆原图 + 6 处图7） */
 export const FINAL_FACILITIES: VenueFacilityPin[] = [
-  { id: "fac-info-1", label: "咨询·法务", kind: "info", hall: "1.1H", point: hallToGlobal("1.1H", -0.58, 0.56), detail: "1.1H 咨询台（设免费知识产权法律咨询）" },
-  { id: "fac-info-2", label: "咨询·30章", kind: "info", hall: "2.1H", point: hallToGlobal("2.1H", -0.58, -0.52), detail: "2.1H 咨询台（常规 30 章集章抽奖）" },
-  { id: "fac-info-3", label: "咨询", kind: "info", hall: "3H", point: hallToGlobal("3H", -0.56, 0.16), detail: "3H 大会咨询台" },
-  { id: "fac-info-4", label: "集邮/咨询", kind: "stamp", hall: "4.1H", point: hallToGlobal("4.1H", -0.49, 0.59), detail: "4.1H 右上角：CP 集邮簿兑换点（25 枚 NFC 邮票）+ 咨询台" },
-  { id: "fac-info-5", label: "咨询", kind: "info", hall: "5.1H", point: hallToGlobal("5.1H", -0.58, -0.32), detail: "5.1H 大会咨询台" },
-  { id: "fac-info-6", label: "咨询", kind: "info", hall: "6.1H", point: hallToGlobal("6.1H", -0.68, 0.34), detail: "6.1H 大会咨询台" },
-  { id: "fac-info-8", label: "咨询", kind: "info", hall: "8.1H", point: hallToGlobal("8.1H", -0.64, -0.48), detail: "8.1H 大会咨询台" },
-  { id: "fac-ticket-5", label: "票根/特典", kind: "stamp", hall: "5.1H", point: hallToGlobal("5.1H", 0.33, 0.59), detail: "5.1H CPB87：CPP 随票无料 & 收藏票根领取处（10:00–16:30）" },
-  { id: "fac-alipay-5", label: "碰一下", kind: "alipay", hall: "5.1H", point: hallToGlobal("5.1H", 0.16, 0.46), detail: "5.1H CPB73：支付宝「碰一下」兑换点（每日 10:00–15:00）" },
-  { id: "fac-dress-5", label: "更衣室", kind: "dressing", hall: "5.1H", point: hallToGlobal("5.1H", 0.04, 0.62), detail: "5.1H 北侧女更衣室 / 男更衣室（东邻 CPS44 公益化妆间）" },
-  { id: "fac-bag-6", label: "寄包处", kind: "bag", hall: "6.1H", point: hallToGlobal("6.1H", 0.04, -0.56), detail: "6.1H 下排中偏左寄包处" },
-  { id: "fac-sf", label: "顺丰寄存", kind: "bag", point: { x: 545, y: 718 }, detail: "中央商业圆环南侧偏西：顺丰寄存点" },
-  { id: "fac-med", label: "医疗 16m", kind: "medical", point: { x: 468, y: 572 }, detail: "医疗点：3H 16 米层 / 4.2H 4 号门对面（AED 及救护车待命）" },
-  { id: "fac-tea-nw", label: "姜茶", kind: "tea", point: { x: 522, y: 590 }, detail: "中央广场红糖姜茶免费派发点（西北）" },
-  { id: "fac-tea-ne", label: "姜茶", kind: "tea", point: { x: 612, y: 594 }, detail: "中央广场红糖姜茶免费派发点（东北）" },
-  { id: "fac-tea-se", label: "姜茶", kind: "tea", point: { x: 610, y: 678 }, detail: "中央广场红糖姜茶免费派发点（东南）" },
-  { id: "fac-tea-sw", label: "姜茶", kind: "tea", point: { x: 524, y: 682 }, detail: "中央广场红糖姜茶免费派发点（西南）" }
+  { id: "fac-info-1", label: "咨询·法务", kind: "info", hall: "1.1H", point: { x: 766.7, y: 587.0 }, detail: "1.1H 咨询台（设免费知识产权法律咨询）" },
+  { id: "fac-info-2", label: "咨询·30章", kind: "info", hall: "2.1H", point: { x: 610.2, y: 443.1 }, detail: "2.1H 咨询台（常规 30 章集章抽奖）" },
+  { id: "fac-info-3", label: "咨询", kind: "info", hall: "3H", point: { x: 522.1, y: 470.3 }, detail: "3H 大会咨询台" },
+  { id: "fac-info-4", label: "集邮/咨询", kind: "stamp", hall: "4.1H", point: { x: 425.3, y: 527.4 }, detail: "4.1H 右上角：CP 集邮簿兑换点（25 枚 NFC 邮票）+ 咨询台" },
+  { id: "fac-info-5", label: "咨询", kind: "info", hall: "5.1H", point: { x: 409.9, y: 731.8 }, detail: "5.1H 大会咨询台" },
+  { id: "fac-info-6", label: "咨询", kind: "info", hall: "6.1H", point: { x: 470.8, y: 786.2 }, detail: "6.1H 大会咨询台" },
+  { id: "fac-info-8", label: "咨询", kind: "info", hall: "8.1H", point: { x: 765.3, y: 675.9 }, detail: "8.1H 大会咨询台" },
+  { id: "fac-ticket-5", label: "票根/特典", kind: "stamp", hall: "5.1H", point: { x: 256.9, y: 753.3 }, detail: "5.1H CPB87：CPP 随票无料 & 收藏票根领取处（10:00–16:30）" },
+  { id: "fac-alipay-5", label: "碰一下", kind: "alipay", hall: "5.1H", point: { x: 287.9, y: 749.0 }, detail: "5.1H CPB73：支付宝「碰一下」兑换点（每日 10:00–15:00）" },
+  { id: "fac-dress-5", label: "更衣室", kind: "dressing", hall: "5.1H", point: { x: 290.6, y: 723.3 }, detail: "5.1H 北侧女更衣室 / 男更衣室（东邻 CPS44 公益化妆间）" },
+  { id: "fac-bag-6", label: "寄包处", kind: "bag", hall: "6.1H", point: { x: 460.3, y: 918.8 }, detail: "6.1H 下排中偏左寄包处" },
+  { id: "fac-sf", label: "顺丰寄存", kind: "bag", point: { x: 533.2, y: 664.2 }, detail: "中央商业圆环南侧偏西：顺丰寄存点" },
+  { id: "fac-med", label: "医疗 16m", kind: "medical", point: { x: 419.0, y: 479.0 }, detail: "医疗点：3H 16 米层 / 4.2H 4 号门对面（AED 及救护车待命；非 0m 步行端点）" },
+  { id: "fac-tea-nw", label: "姜茶", kind: "tea", point: { x: 547.6, y: 587.8 }, detail: "中央广场红糖姜茶免费派发点（西北）" },
+  { id: "fac-tea-ne", label: "姜茶", kind: "tea", point: { x: 615.0, y: 612.5 }, detail: "中央广场红糖姜茶免费派发点（东北）" },
+  { id: "fac-tea-se", label: "姜茶", kind: "tea", point: { x: 613.8, y: 643.7 }, detail: "中央广场红糖姜茶免费派发点（东南）" },
+  { id: "fac-tea-sw", label: "姜茶", kind: "tea", point: { x: 551.2, y: 688.2 }, detail: "中央广场红糖姜茶免费派发点（西南）" }
 ];
 
 export const HUB = MAP_CENTER;
