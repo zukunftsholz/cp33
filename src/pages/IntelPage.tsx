@@ -19,6 +19,7 @@ import {
   Map as MapIcon,
   Package,
   QrCode,
+  RefreshCw,
   ShieldCheck,
   Shirt,
   Signpost,
@@ -47,7 +48,8 @@ import {
 } from "../data/event";
 import { useApp } from "../state/AppContext";
 import { assetUrl } from "../lib/assetUrl";
-import { Badge, Button, Chip, cn } from "../components/ui";
+import { LOCAL_APP_VERSION, readAutoRefresh, refreshLocalData, writeAutoRefresh } from "../lib/cacheSync";
+import { Badge, Button, Chip, Switch, cn } from "../components/ui";
 import { FinalIntelSection } from "../components/FinalIntelSection";
 
 const ENTRY_ICONS: Record<string, typeof IdCard> = {
@@ -104,10 +106,22 @@ const TIMELINE_DOT = {
 } as const;
 
 export default function IntelPage() {
-  const { setPage, trip } = useApp();
+  const { setPage, trip, showToast } = useApp();
   const countdown = useMemo(() => getCountdown(new Date()), []);
   const [showAllSources, setShowAllSources] = useState(false);
+  const [autoRefresh, setAutoRefreshState] = useState<boolean>(readAutoRefresh);
+  const [refreshing, setRefreshing] = useState(false);
   const sourcesShown = showAllSources ? SOURCES : SOURCES.slice(0, 4);
+
+  async function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    const res = await refreshLocalData();
+    if (!res.ok) {
+      setRefreshing(false);
+      showToast(res.offline ? "当前离线，联网后再试" : "刷新失败，请稍后重试", { tone: "danger" });
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -604,6 +618,39 @@ export default function IntelPage() {
           >
             行前清单
           </Button>
+        </div>
+      </section>
+
+      {/* 本地数据与离线缓存更新 */}
+      <section className="rounded-[26px] bg-surface-low p-4 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[14.5px] font-extrabold text-on-surface">本地数据与更新</h2>
+            <p className="mt-0.5 text-[11.5px] text-on-surface-variant">
+              当前版本 <b className="tabular text-on-surface">v{LOCAL_APP_VERSION}</b> · 刷新仅更新离线缓存，保留本地行程与清单。
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="tonal"
+            disabled={refreshing}
+            leadingIcon={<RefreshCw className={cn(refreshing && "animate-spin")} />}
+            onClick={() => void handleRefresh()}
+          >
+            {refreshing ? "刷新中…" : "立即刷新数据"}
+          </Button>
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-outline-variant/50 pt-3">
+          <span className="text-[12.5px] font-bold text-on-surface">联网时自动检查新数据</span>
+          <Switch
+            checked={autoRefresh}
+            onChange={(v) => {
+              setAutoRefreshState(v);
+              writeAutoRefresh(v);
+              showToast(v ? "已开启联网自动检查更新" : "已关闭自动检查更新");
+            }}
+            label="联网时自动检查新数据"
+          />
         </div>
       </section>
 

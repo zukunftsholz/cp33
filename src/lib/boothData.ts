@@ -241,6 +241,19 @@ const ZONE_CLUSTER_DIST = 22;
 const ZONE_HULL_PAD = 1.65;
 const ZONE_TONE_COUNT = 8;
 
+/** Normalize raw zone labels into primary zone names: strips CP33- special-project prefixes and trailing 特别企划 */
+export function normalizePrimaryZone(zone: string | null | undefined): string {
+  const raw = (zone ?? "").trim();
+  if (!raw) return "";
+  const stripped = raw.replace(/^CP33[-－—]\s*/i, "");
+  let primary = stripped.split("-")[0].trim();
+  if (raw !== stripped) {
+    primary = primary.replace(/特别企划$/, "").trim();
+  }
+  if (!primary || primary === "未分区") return "";
+  return primary;
+}
+
 export function resolveCircleGlobal(row: CircleRow): Pt | null {
   const [, , , hall, , u, v, , gx, gy] = row;
   if (typeof gx === "number" && Number.isFinite(gx) && typeof gy === "number" && Number.isFinite(gy)) {
@@ -394,7 +407,7 @@ function computeBounds(pts: Pt[]) {
   return { minX, minY, maxX, maxY };
 }
 
-/** Aggregate primary doujin zones (`zone.split("-")[0].trim()`) per hall with spatial-clustered convex hulls */
+/** Aggregate primary doujin zones (via normalizePrimaryZone) per hall with spatial-clustered convex hulls */
 export function buildPrimaryZones(items: CircleRow[]): PrimaryZone[] {
   const buckets = new Map<
     string,
@@ -412,8 +425,8 @@ export function buildPrimaryZones(items: CircleRow[]): PrimaryZone[] {
   for (const row of items) {
     const [pos, , zone, hall, flags, u, v] = row;
     if (hall === "TBD") continue;
-    const primary = (zone ?? "").split("-")[0].trim();
-    if (!primary || primary === "未分区") continue;
+    const primary = normalizePrimaryZone(zone);
+    if (!primary) continue;
     const pt = resolveCircleGlobal(row);
     if (!pt) continue;
     const id = `${hall}::${primary}`;
@@ -486,6 +499,70 @@ export function buildPrimaryZones(items: CircleRow[]): PrimaryZone[] {
     placedByHall.set(z.hall, placed);
   }
   return zones;
+}
+
+interface RawPrimaryZoneEntry {
+  id: string;
+  name: string;
+  hall: KnownHall;
+  boothCount: number;
+  stampCount: number;
+  alipayCount: number;
+  cx: number;
+  cy: number;
+  u: number;
+  v: number;
+  span: string;
+  toneIndex: number;
+  bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  fullBounds: { minX: number; minY: number; maxX: number; maxY: number };
+  polygons: Array<Array<[number, number]>>;
+}
+
+interface RawPrimaryZonesPack {
+  v: number;
+  zones: RawPrimaryZoneEntry[];
+}
+
+let primaryZonesPromise: Promise<PrimaryZone[]> | null = null;
+
+/** Load precomputed non-overlapping, booth-block-clipped primary zone polygons */
+export function loadPrimaryZones(): Promise<PrimaryZone[]> {
+  if (!primaryZonesPromise) {
+    primaryZonesPromise = fetch(assetUrl("data/primary_zones.json"))
+      .then((r) => {
+        if (!r.ok) throw new Error("一级分区多边形加载失败");
+        return r.json() as Promise<RawPrimaryZonesPack>;
+      })
+      .then((pack) =>
+        pack.zones.map((z) => {
+          const hulls = z.polygons.map((ring) => ring.map(([x, y]) => ({ x, y })));
+          return {
+            id: z.id,
+            name: z.name,
+            hall: z.hall,
+            boothCount: z.boothCount,
+            stampCount: z.stampCount,
+            alipayCount: z.alipayCount,
+            cx: z.cx,
+            cy: z.cy,
+            u: z.u,
+            v: z.v,
+            span: z.span,
+            suggestedDwellMin: suggestedTourDwell(z.boothCount),
+            bounds: z.bounds,
+            fullBounds: z.fullBounds,
+            hull: hulls[0] ?? [],
+            hulls,
+            toneIndex: z.toneIndex
+          };
+        })
+      );
+    primaryZonesPromise.catch(() => {
+      primaryZonesPromise = null;
+    });
+  }
+  return primaryZonesPromise;
 }
 
 export interface BoothBlock {

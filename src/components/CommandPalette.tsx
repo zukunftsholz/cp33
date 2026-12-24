@@ -18,7 +18,7 @@ import {
   type LucideIcon
 } from "lucide-react";
 import { CATALOG } from "../data/pois";
-import { loadCircles, loadEnterprise, type CircleRow, type EnterpriseBooth } from "../lib/boothData";
+import { loadCircles, loadEnterprise, normalizePrimaryZone, type CircleRow, type EnterpriseBooth } from "../lib/boothData";
 import { ORDER_MODE_META } from "../lib/planner";
 import { useApp } from "../state/AppContext";
 import { Kbd, cn } from "./ui";
@@ -320,7 +320,7 @@ export function CommandPalette() {
             key: `cir-${pos}-${name}`,
             kind: "action",
             label: `${pos} · ${name}`,
-            hint: `定位地图 · ${hall}${zone ? ` · ${zone.split("-")[0]}` : ""}`,
+            hint: `定位地图 · ${hall}${normalizePrimaryZone(zone) ? ` · ${normalizePrimaryZone(zone)}` : ""}`,
             icon: MapPin,
             keywords: hay,
             run: () => {

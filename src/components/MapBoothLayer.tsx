@@ -6,6 +6,8 @@ import {
   FLAG_STAMP,
   loadCircles,
   loadEnterprise,
+  loadPrimaryZones,
+  normalizePrimaryZone,
   resolveCircleGlobal,
   resolveEnterpriseGlobal,
   type EnterpriseBooth,
@@ -88,15 +90,15 @@ function classifyCircle(pos: string, primaryZone: string, flags: number): { kind
 function loadMapBoothDataset(): Promise<MapBoothDataset> {
   if (cachedDataset) return Promise.resolve(cachedDataset);
   if (!loadingDataset) {
-    loadingDataset = Promise.all([loadCircles(), loadEnterprise()])
-      .then(([circlePack, entPack]) => {
+    loadingDataset = Promise.all([loadCircles(), loadEnterprise(), loadPrimaryZones().catch(() => null)])
+      .then(([circlePack, entPack, precomputedZones]) => {
         const circles: IndexedCircle[] = [];
         for (const row of circlePack.items) {
           const [pos, name, zone, hall, flags, u, v, stampCond] = row;
           if (hall === "TBD") continue;
           const pt = resolveCircleGlobal(row);
           if (!pt) continue;
-          const primaryZone = (zone ?? "").split("-")[0].trim();
+          const primaryZone = normalizePrimaryZone(zone);
           const { kind, priority } = classifyCircle(pos, primaryZone, flags);
           circles.push({
             id: `cir-${pos}`,
@@ -136,7 +138,7 @@ function loadMapBoothDataset(): Promise<MapBoothDataset> {
           });
         }
 
-        const zones = buildPrimaryZones(circlePack.items);
+        const zones = precomputedZones && precomputedZones.length > 0 ? precomputedZones : buildPrimaryZones(circlePack.items);
         const zoneById = new Map<string, PrimaryZone>();
         for (const z of zones) zoneById.set(z.id, z);
 
@@ -290,7 +292,7 @@ export function isZoneActive(z: PrimaryZone, focusedBooth: FocusedBooth | null):
   if (!focusedBooth) return false;
   if (focusedBooth.id === `zone-${z.id}`) return true;
   if (focusedBooth.hall === z.hall && focusedBooth.zone) {
-    const primary = focusedBooth.zone.split("-")[0].trim();
+    const primary = normalizePrimaryZone(focusedBooth.zone);
     if (primary === z.name) return true;
   }
   return false;
@@ -658,37 +660,38 @@ export function BoothCanvasLayer({
       boxes.push({ x1: clampedX - tw / 2 - 2, y1: clampedY - th / 2 - 2, x2: clampedX + tw / 2 + 2, y2: clampedY + th / 2 + 2 });
     }
 
-    // Enterprise code & name labels
-    const entFontSize = deep ? 10.5 : 9.5;
-    ctx.font = `800 ${entFontSize}px ${fontFamily}`;
+    // Enterprise code-only compact labels (full name remains in hover pill & callout card)
+    const entFontSize = deep ? 8.5 : 8;
+    ctx.font = `700 ${entFontSize}px ${fontFamily}`;
     for (let i = 0; i < visibleEnts.length; i++) {
       const e = visibleEnts[i];
       const sx = toSx(e.gx);
       const sy = toSy(e.gy);
-      const text = deep ? `${e.booth.code} ${truncateText(e.booth.name, 8)}` : e.booth.code;
-      const tw = ctx.measureText(text).width + 6;
-      const th = entFontSize + 5;
-      const ly = sy - entHalf * 1.15 - th / 2 - 2;
+      const text = e.booth.code;
+      const tw = ctx.measureText(text).width + 4;
+      const th = entFontSize + 3;
+      const ly = sy - entHalf * 1.15 - th / 2 - 1.5;
       const x1 = sx - tw / 2;
       const y1 = ly - th / 2;
       const x2 = sx + tw / 2;
       const y2 = ly + th / 2;
       if (x1 < 4 || x2 > screenWidth - 4 || y1 < 4 || y2 > screenHeight - 4) continue;
-      if (overlapsAny(boxes, x1, y1, x2, y2, 3)) continue;
+      if (overlapsAny(boxes, x1, y1, x2, y2, 2)) continue;
       boxes.push({ x1, y1, x2, y2 });
       ctx.strokeStyle = pal.mapHub;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.4;
       ctx.strokeText(text, sx, ly);
       ctx.fillStyle = pal.hallText;
+      ctx.globalAlpha = 0.88;
       ctx.fillText(text, sx, ly);
+      ctx.globalAlpha = 1;
     }
 
-    // Doujin booth code / truncated name labels on deep zoom (scale >= 3.2)
+    // Doujin booth code-only micro labels on deep zoom (scale >= 3.2), kept subtle beneath zone pills
     if (detail) {
-      const lblFont = showNames ? 10 : 9.5;
-      ctx.font = `800 ${lblFont}px ${fontFamily}`;
-      const chipOff = Math.min(18, Math.max(4, 0.72 * scale)) + lblFont * 0.68;
-      // Draw priority booths (selected / stamp / alipay / indie / creator) first
+      const lblFont = showNames ? 8.5 : 7.5;
+      ctx.font = `700 ${lblFont}px ${fontFamily}`;
+      const chipOff = Math.min(18, Math.max(4, 0.72 * scale)) + lblFont * 0.65;
       for (let pass = 1; pass >= 0; pass--) {
         for (let i = visibleCircles.length - 1; i >= 0; i--) {
           const c = visibleCircles[i];
@@ -698,23 +701,24 @@ export function BoothCanvasLayer({
           const sx = toSx(c.gx);
           const sy = toSy(c.gy);
           if (sx < -40 || sx > screenWidth + 40 || sy < -20 || sy > screenHeight + 20) continue;
-          const shortCode = showNames ? c.pos : c.pos.replace(/^[壹贰叁肆捌]/, "");
-          const text = showNames ? `${shortCode} ${truncateText(c.name, 6)}` : shortCode;
-          const tw = ctx.measureText(text).width + 4;
-          const th = lblFont + 3;
+          const text = c.pos.replace(/^[壹贰叁肆捌]/, "");
+          const tw = ctx.measureText(text).width + 3;
+          const th = lblFont + 2;
           const ly = sy - chipOff;
           const x1 = sx - tw / 2;
           const y1 = ly - th / 2;
           const x2 = sx + tw / 2;
           const y2 = ly + th / 2;
           if (x1 < 4 || x2 > screenWidth - 4 || y1 < 4 || y2 > screenHeight - 4) continue;
-          if (!isSelected && overlapsAny(boxes, x1, y1, x2, y2, showNames ? 3 : 2)) continue;
+          if (!isSelected && overlapsAny(boxes, x1, y1, x2, y2, 2)) continue;
           boxes.push({ x1, y1, x2, y2 });
           ctx.strokeStyle = pal.mapHub;
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 2.2;
           ctx.strokeText(text, sx, ly);
           ctx.fillStyle = isSelected ? pal.tertiary : c.priority > 0 ? kindColor(c.kind) : pal.hallText;
+          ctx.globalAlpha = isSelected ? 1 : 0.82;
           ctx.fillText(text, sx, ly);
+          ctx.globalAlpha = 1;
         }
       }
     }
@@ -836,9 +840,13 @@ export function ZoneLabelsSvgLayer({
       }
       // Keep clear of bottom-right zoom buttons
       if (sx + w / 2 > screenWidth - 76 && sy + h / 2 > screenHeight - 150) continue;
-      // Keep clear of the hall label center
+      // Keep clear of the hall label box (rectangular check matching MapLabels hall pill dimensions)
       const hallPt = HALLS[z.hall]?.labelPos;
-      if (hallPt && Math.hypot(sx - (hallPt.x - left) * scale, sy - (hallPt.y - top) * scale) < 28) continue;
+      if (hallPt) {
+        const hx = (hallPt.x - left) * scale;
+        const hy = (hallPt.y - top) * scale;
+        if (Math.abs(sx - hx) < w / 2 + 28 && Math.abs(sy - hy) < h / 2 + 16) continue;
+      }
       // Collision cull in CSS pixels
       const gap = overview ? 4 : 5;
       if (

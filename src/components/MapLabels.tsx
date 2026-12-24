@@ -191,7 +191,7 @@ export function MapLabels({
         size,
         title: hall.name,
         active: selected,
-        action: onSelectHall && (() => onSelectHall(id))
+        action: onSelectHall && (spatial || scale < 1.35) ? () => onSelectHall(id) : undefined
       },
       18
     );
@@ -324,7 +324,7 @@ export function MapLabels({
             : ex.id === "sw-5-6"
               ? { x: 320, y: 924 }
               : ex.id === "north-3-nh"
-                ? { x: 462, y: 350 }
+                ? { x: 502, y: 304 }
                 : { x: 758, y: 666 };
         const text = showAll ? exitFull[ex.id] : exitBrief[ex.id];
         put(

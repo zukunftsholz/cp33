@@ -10,6 +10,8 @@ import {
 } from "react";
 import { createEmptyTrip, createSampleTrip, makeStopFromPoi, makeUid, POI_BY_ID } from "../data/pois";
 import { ORIGINS, resolveBlockAnchor } from "../data/map";
+import { loadBoothBlocks } from "../lib/boothData";
+import { registerIndoorBlocks } from "../lib/indoorNav";
 import {
   MAX_DWELL_MIN,
   MAX_QUEUE_MIN,
@@ -352,6 +354,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [trip, setTripState] = useState<TripState>(() => initialRef.current!.trip);
   const [optimizing, setOptimizing] = useState(false);
   const optimizeTimer = useRef<number | null>(null);
+  const [indoorNavVer, setIndoorNavVer] = useState(0);
+
+  // Register booth_blocks.json into the synchronous indoor visibility-graph router once loaded
+  useEffect(() => {
+    let alive = true;
+    loadBoothBlocks()
+      .then((blocks) => {
+        if (!alive || blocks.length === 0) return;
+        registerIndoorBlocks(blocks);
+        setIndoorNavVer((v) => v + 1);
+        setTripState((prev) =>
+          prev.orderMode === "custom" || prev.stops.length < 2
+            ? prev
+            : { ...prev, stops: optimizeStopOrder(prev.stops, prev.orderMode, prev.origin, prev) }
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (initialRef.current?.fromShare) {
@@ -395,7 +418,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       trip.origin,
       trip.avoidCrowd,
       trip.coser,
-      trip.exitMode
+      trip.exitMode,
+      indoorNavVer
     ]
   );
 

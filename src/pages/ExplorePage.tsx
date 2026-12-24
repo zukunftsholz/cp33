@@ -24,6 +24,7 @@ import {
   buildZoneTours,
   loadCircles,
   loadEnterprise,
+  normalizePrimaryZone,
   type CirclePack,
   type CircleRow,
   type EnterpriseBooth,
@@ -394,8 +395,9 @@ export default function ExplorePage() {
     if (flags & FLAG_STAMP) tags.push("集章★");
     if (flags & FLAG_ALIPAY) tags.push("支付宝碰一下");
     if (sc) tags.push(`条件：${sc}`);
+    const zoneTag = normalizePrimaryZone(zone);
     addCustomStop({
-      name: `${name}${zone ? ` · ${zone.split("-")[0]}` : ""}`.slice(0, 60),
+      name: `${name}${zoneTag ? ` · ${zoneTag}` : ""}`.slice(0, 60),
       category: pos.startsWith("游") ? "special" : "zone",
       hall,
       boothCode: pos,

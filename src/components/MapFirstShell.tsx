@@ -17,6 +17,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  RefreshCw,
   Route,
   Search,
   Share2,
@@ -26,6 +27,8 @@ import {
 } from "lucide-react";
 import { EVENT } from "../data/event";
 import { HALLS } from "../data/map";
+import { normalizePrimaryZone } from "../lib/boothData";
+import { LOCAL_BUILD_ID, fetchRemoteVersion, readAutoRefresh, refreshLocalData } from "../lib/cacheSync";
 import { formatDistance, formatDuration, formatHHMM } from "../lib/planner";
 import { useApp } from "../state/AppContext";
 import type { KnownHall, PageId, Stop } from "../types";
@@ -144,6 +147,41 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
   const [showAllGates, setShowAllGates] = useState(false);
   const [showFacilities, setShowFacilities] = useState(true);
   const [showPerimeterGates, setShowPerimeterGates] = useState(true);
+  const [refreshingData, setRefreshingData] = useState(false);
+
+  async function handleManualRefresh() {
+    if (refreshingData) return;
+    setRefreshingData(true);
+    const res = await refreshLocalData();
+    if (!res.ok) {
+      setRefreshingData(false);
+      showToast(res.offline ? "当前离线，联网后再试" : "刷新失败，请稍后重试", { tone: "danger" });
+    }
+  }
+
+  useEffect(() => {
+    let alive = true;
+    async function checkOnlineUpdate() {
+      if (!readAutoRefresh() || !navigator.onLine) return;
+      const remote = await fetchRemoteVersion();
+      if (!alive || !remote || remote.buildId === LOCAL_BUILD_ID) return;
+      showToast(`发现新数据 v${remote.version}，点击更新`, {
+        tone: "info",
+        actionLabel: "立即刷新",
+        onAction: () => {
+          void refreshLocalData();
+        }
+      });
+    }
+    const timer = window.setTimeout(() => void checkOnlineUpdate(), 1800);
+    const onOnline = () => void checkOnlineUpdate();
+    window.addEventListener("online", onOnline);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [showToast]);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1024 : true
   );
@@ -189,8 +227,9 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
       openEditStop(focusedInTrip.uid);
       return;
     }
+    const zoneTag = normalizePrimaryZone(focusedBooth.zone);
     addCustomStop({
-      name: `${focusedBooth.name}${focusedBooth.zone ? ` · ${focusedBooth.zone.split("-")[0]}` : ""}`.slice(0, 60),
+      name: `${focusedBooth.name}${zoneTag ? ` · ${zoneTag}` : ""}`.slice(0, 60),
       category: focusedBooth.category,
       hall: focusedBooth.hall,
       boothCode: focusedBooth.boothCode,
@@ -318,6 +357,15 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             );
           })}
           <span className="mx-0.5 h-5 w-px bg-outline-variant/70" aria-hidden="true" />
+          <IconButton
+            size="sm"
+            variant="ghost"
+            label="刷新本地数据"
+            disabled={refreshingData}
+            onClick={() => void handleManualRefresh()}
+          >
+            <RefreshCw className={cn("size-4", refreshingData && "animate-spin")} />
+          </IconButton>
           <IconButton
             size="sm"
             variant="ghost"
@@ -645,6 +693,15 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">搜 10,148 摊位 / 展位 / 专区…</span>
           </button>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            label="刷新本地数据"
+            disabled={refreshingData}
+            onClick={() => void handleManualRefresh()}
+          >
+            <RefreshCw className={cn("size-4", refreshingData && "animate-spin")} />
+          </IconButton>
           <IconButton
             size="sm"
             variant="ghost"

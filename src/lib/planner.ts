@@ -21,6 +21,7 @@ import {
   type HallGate,
   type Pt
 } from "../data/map";
+import { findIndoorPath } from "./indoorNav";
 import {
   GATE_PENALTY_M,
   exteriorDistances,
@@ -134,9 +135,10 @@ interface SolveNode {
 }
 type Distance = (i: number, j: number) => number;
 
-// The station and the inner gate anchor are both strictly inside. A concave neck may
-// block the chord; the centroid is a tested visible waypoint for the nine indoor cores.
+// Route around booth_blocks.json aisles when registered; otherwise fall back to wall-checked chord/centroid.
 function indoor(hall: KnownHall, a: Point, b: Point) {
+  const routed = findIndoorPath(hall, a, b);
+  if (routed) return routed;
   const { polygon, centroid } = HALLS[hall];
   if (!hitsBoundary(a, b, polygon)) return { points: [a, b], cost: interiorDistanceM(a, b) };
   return { points: [a, centroid, b], cost: interiorDistanceM(a, centroid) + interiorDistanceM(centroid, b) };

@@ -1,13 +1,45 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import pkg from "./package.json" with { type: "json" };
+
+const APP_VERSION = pkg.version ?? "0.2.1";
+const BUILD_ID = `${APP_VERSION}-${Date.now().toString(36)}`;
+const BUILT_AT = new Date().toISOString();
+
+function emitVersionManifestPlugin(): Plugin {
+  const payload = JSON.stringify({ version: APP_VERSION, buildId: BUILD_ID, builtAt: BUILT_AT });
+  return {
+    name: "cp33-emit-version-manifest",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "data/version.json", source: payload });
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const reqUrl = (req as { url?: string }).url;
+        if (reqUrl && reqUrl.split("?")[0].endsWith("/data/version.json")) {
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.end(payload);
+          return;
+        }
+        next();
+      });
+    }
+  };
+}
 
 export default defineConfig({
   base: "./",
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __BUILD_ID__: JSON.stringify(BUILD_ID)
+  },
   plugins: [
     react(),
     tailwindcss(),
+    emitVersionManifestPlugin(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
@@ -30,6 +62,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,json,ico,woff2,webmanifest}"],
+        globIgnores: ["data/version.json"],
+        runtimeCaching: [
+          {
+            urlPattern: /\/data\/version\.json$/,
+            handler: "NetworkOnly"
+          }
+        ],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/api\//],

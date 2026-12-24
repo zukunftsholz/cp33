@@ -307,11 +307,13 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
             selected = selectedHall === id;
           const d = outline(h.polygon);
           const tone = "var(--map-" + (selected ? "selected" : h.tone);
+          const hallSelectable = Boolean(onSelectHall) && scale < BOOTH_MID_SCALE;
           return (
             <g
               key={id}
-              onClick={onSelectHall ? () => onSelectHall(id) : undefined}
-              className={onSelectHall ? "cursor-pointer" : undefined}
+              onClick={hallSelectable ? () => onSelectHall!(id) : undefined}
+              className={hallSelectable ? "cursor-pointer" : undefined}
+              pointerEvents={hallSelectable ? undefined : "none"}
             >
               <title>{h.name}</title>
               <path d={d} transform="translate(0 3)" fill="var(--map-shadow)" opacity=".12" />
