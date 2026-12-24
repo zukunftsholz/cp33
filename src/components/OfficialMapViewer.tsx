@@ -97,7 +97,7 @@ export function OfficialMapViewer({
               onClick={() => onChangeKey(k)}
               aria-pressed={active}
               className={cn(
-                "state-layer h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-bold transition-colors",
+                "state-layer relative h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] lg:after:hidden",
                 active
                   ? "bg-primary text-on-primary shadow-soft"
                   : "bg-surface-container-high text-on-surface-variant hover:text-on-surface"
@@ -139,11 +139,12 @@ export function OfficialMapViewer({
           }}
           className="max-h-full max-w-full select-none object-contain transition-transform duration-75"
         />
-        <div className="pointer-events-auto absolute bottom-3 right-3 flex flex-col gap-1.5 rounded-[18px] bg-surface-lowest/92 p-1 shadow-medium backdrop-blur">
+        <div className="pointer-events-auto absolute bottom-3 right-3 flex flex-col gap-1 rounded-[22px] bg-surface-lowest/92 p-1 shadow-medium backdrop-blur">
           <IconButton
             size="sm"
             variant="ghost"
             label="放大"
+            className="size-11 lg:size-9"
             onClick={() => setZoom((z) => Math.min(6, +(z * 1.35).toFixed(2)))}
           >
             <Plus className="size-4" />
@@ -152,6 +153,7 @@ export function OfficialMapViewer({
             size="sm"
             variant="ghost"
             label="缩小"
+            className="size-11 lg:size-9"
             onClick={() =>
               setZoom((z) => {
                 const nz = Math.max(1, +(z / 1.35).toFixed(2));
@@ -166,6 +168,7 @@ export function OfficialMapViewer({
             size="sm"
             variant="ghost"
             label="复位"
+            className="size-11 lg:size-9"
             onClick={() => {
               setZoom(1);
               setPan({ x: 0, y: 0 });

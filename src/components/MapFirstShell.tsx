@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, Suspense, lazy, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   Box,
   Check,
@@ -87,7 +87,7 @@ function LayerPill({ active, onClick, children }: { active: boolean; onClick: ()
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
+        "state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] lg:after:hidden",
         active
           ? "bg-secondary-container text-on-secondary-container shadow-soft"
           : "bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
@@ -261,9 +261,23 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
     setSheetSnap(sheetSnap === "peek" ? "half" : sheetSnap === "half" ? "full" : "peek");
   }
 
+  function handleMobileMapMode(next: "2d" | "3d" | "official") {
+    setMapMode(next);
+    if (!isDesktop && sheetSnap === "full") setSheetSnap("peek");
+  }
+
+  function handleMobileLayerToggle(setter: Dispatch<SetStateAction<boolean>>) {
+    setter((v) => !v);
+    if (!isDesktop && sheetSnap === "full") setSheetSnap("peek");
+  }
+
   const channelLabel = trip.ticket === "vip" ? "VIP" : trip.coser ? "COSER" : "普票";
   const sheetHeightClass =
-    sheetSnap === "peek" ? "h-[112px]" : sheetSnap === "half" ? "h-[48dvh]" : "h-[84dvh]";
+    sheetSnap === "peek"
+      ? "h-[calc(120px+env(safe-area-inset-bottom,0px))]"
+      : sheetSnap === "half"
+        ? "h-[48dvh]"
+        : "h-[84dvh]";
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-background text-on-surface">
@@ -274,7 +288,10 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             activeKey={officialKey}
             onChangeKey={setOfficialKey}
             className={cn(
-              "h-full w-full rounded-none p-2 pt-[calc(112px+env(safe-area-inset-top,0px))] pb-[calc(124px+env(safe-area-inset-bottom,0px))] lg:pb-2 lg:pt-16",
+              "h-full w-full rounded-none p-2 pb-[calc(132px+env(safe-area-inset-bottom,0px))] lg:pb-2 lg:pt-16",
+              sheetSnap === "peek"
+                ? "pt-[calc(114px+env(safe-area-inset-top,0px))]"
+                : "pt-[calc(58px+env(safe-area-inset-top,0px))]",
               isDesktop && drawerOpen && (wideDrawer ? "lg:pl-[584px]" : "lg:pl-[424px]")
             )}
           />
@@ -299,8 +316,8 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 showPaidArea={showPaidArea}
                 showBooths={showBooths}
                 insetLeft={mapInsetLeft}
-                insetTop={isDesktop ? 12 : 148}
-                insetBottom={isDesktop ? 56 : 122}
+                insetTop={isDesktop ? 12 : sheetSnap === "peek" ? 152 : 98}
+                insetBottom={isDesktop ? 56 : 132}
               />
             </Suspense>
           </Map3DBoundary>
@@ -309,7 +326,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             className="rounded-none"
             insetLeft={mapInsetLeft}
             insetBottom={mapInsetBottom}
-            controlsClassName="!bottom-[124px] lg:!bottom-16 !right-3"
+            controlsClassName="!bottom-[calc(132px+env(safe-area-inset-bottom,0px))] lg:!bottom-16 !right-2.5"
             selectedHall={selectedHall}
             onSelectHall={handleSelectHall}
             activeStopUid={null}
@@ -569,7 +586,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             isDesktop
               ? "bottom-16 right-[72px]"
               : sheetSnap === "peek"
-                ? "bottom-[176px] left-3 right-3 w-auto"
+                ? "bottom-[calc(132px+env(safe-area-inset-bottom,0px))] left-3 right-3 w-auto"
                 : "hidden"
           )}
         >
@@ -680,40 +697,44 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
 
       {/* ———— 移动端：顶部悬浮搜索 + 视图切换条 ———— */}
       <div className="safe-top pointer-events-none fixed left-2.5 right-2.5 top-2.5 z-20 flex flex-col gap-1.5 lg:hidden">
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface-lowest/94 p-1.5 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
-          <BrandMark size={30} />
-          <button
-            type="button"
-            onClick={() => {
-              setPage("explore");
-              setSheetSnap("full");
-            }}
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-surface-container-high px-3 py-1.5 text-left text-[12.5px] font-semibold text-on-surface-variant"
-          >
-            <Search className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">搜 10,148 摊位 / 展位 / 专区…</span>
-          </button>
-          <IconButton
-            size="sm"
-            variant="ghost"
-            label="刷新本地数据"
-            disabled={refreshingData}
-            onClick={() => void handleManualRefresh()}
-          >
-            <RefreshCw className={cn("size-4", refreshingData && "animate-spin")} />
-          </IconButton>
-          <IconButton
-            size="sm"
-            variant="ghost"
-            label={resolvedTheme === "dark" ? "切换浅色" : "切换深色"}
-            onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
-          >
-            {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </IconButton>
-        </div>
+        {sheetSnap === "peek" && (
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-surface-lowest/94 p-1 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
+            <div className="pl-1">
+              <BrandMark size={30} />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPage("explore");
+                setSheetSnap("full");
+              }}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-surface-container-high px-3 text-left text-[13px] font-semibold text-on-surface-variant"
+            >
+              <Search className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">搜 10,148 摊位 / 展位 / 专区…</span>
+            </button>
+            <IconButton
+              size="md"
+              variant="ghost"
+              label="刷新本地数据"
+              disabled={refreshingData}
+              onClick={() => void handleManualRefresh()}
+            >
+              <RefreshCw className={cn("size-4", refreshingData && "animate-spin")} />
+            </IconButton>
+            <IconButton
+              size="md"
+              variant="ghost"
+              label={resolvedTheme === "dark" ? "切换浅色" : "切换深色"}
+              onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
+            >
+              {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </IconButton>
+          </div>
+        )}
 
         <div className="pointer-events-auto flex flex-col items-start gap-1.5">
-          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-surface-lowest/94 p-0.5 shadow-soft backdrop-blur-xl ring-1 ring-outline-variant/55">
+          <div className="flex shrink-0 items-center gap-1 rounded-full bg-surface-lowest/94 p-0.5 shadow-soft backdrop-blur-xl ring-1 ring-outline-variant/55">
             {(
               [
                 { id: "2d", label: "2D" },
@@ -726,9 +747,9 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 type="button"
                 disabled={m.id === "3d" && !supports3D}
                 aria-pressed={mapMode === m.id}
-                onClick={() => setMapMode(m.id)}
+                onClick={() => handleMobileMapMode(m.id)}
                 className={cn(
-                  "h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-extrabold transition-colors disabled:opacity-35",
+                  "relative h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-extrabold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] disabled:opacity-35",
                   mapMode === m.id ? "bg-primary text-on-primary" : "text-on-surface-variant"
                 )}
               >
@@ -739,10 +760,10 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
 
           {mapMode !== "official" && (
             <div className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5">
-              <LayerPill active={showZones} onClick={() => setShowZones((v) => !v)}>专区</LayerPill>
-              <LayerPill active={showBooths} onClick={() => setShowBooths((v) => !v)}>摊位</LayerPill>
-              <LayerPill active={showFacilities} onClick={() => setShowFacilities((v) => !v)}>设施</LayerPill>
-              <LayerPill active={showPaidArea} onClick={() => setShowPaidArea((v) => !v)}>付费区</LayerPill>
+              <LayerPill active={showZones} onClick={() => handleMobileLayerToggle(setShowZones)}>专区</LayerPill>
+              <LayerPill active={showBooths} onClick={() => handleMobileLayerToggle(setShowBooths)}>摊位</LayerPill>
+              <LayerPill active={showFacilities} onClick={() => handleMobileLayerToggle(setShowFacilities)}>设施</LayerPill>
+              <LayerPill active={showPaidArea} onClick={() => handleMobileLayerToggle(setShowPaidArea)}>付费区</LayerPill>
             </div>
           )}
         </div>
@@ -755,21 +776,21 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           sheetHeightClass
         )}
       >
-        <div className="shrink-0 px-3 pt-1.5 pb-2 border-b border-outline-variant/45">
+        <div className="shrink-0 border-b border-outline-variant/45 px-3 pb-2 pt-1">
           <button
             type="button"
             onClick={cycleSheet}
-            aria-label={sheetSnap === "full" ? "收起面板" : "展开面板"}
-            className="mx-auto flex w-full flex-col items-center gap-1 pb-1"
+            aria-label={sheetSnap === "full" ? "收起面板" : sheetSnap === "half" ? "全屏面板" : "展开面板"}
+            className="mx-auto flex min-h-11 w-full flex-col items-center justify-center gap-1"
           >
             <span className="h-1 w-10 rounded-full bg-outline-variant" aria-hidden="true" />
-            <span className="flex w-full items-center justify-between px-1 text-[11.5px] font-bold text-on-surface-variant">
+            <span className="flex w-full items-center justify-between px-1 text-[12px] font-bold text-on-surface-variant">
               <span className="tabular font-extrabold text-on-surface">
                 {plan.scheduled.length} 站 · {formatDistance(plan.totalDistanceM)} · {formatDuration(plan.totalWalkMin)}
               </span>
               <span className="inline-flex items-center gap-0.5 text-primary">
-                {sheetSnap === "full" ? "看地图" : sheetSnap === "half" ? "全屏" : "展开"}
-                {sheetSnap === "full" ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
+                {sheetSnap === "full" ? "收起" : sheetSnap === "half" ? "全屏" : "展开"}
+                {sheetSnap === "full" ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
               </span>
             </span>
           </button>
@@ -788,11 +809,11 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "state-layer inline-flex h-8 items-center justify-center gap-1 rounded-full text-[11.5px] font-extrabold transition-colors",
+                    "state-layer inline-flex h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[12.5px] font-extrabold transition-colors",
                     active ? "bg-surface-lowest text-primary shadow-soft" : "text-on-surface-variant"
                   )}
                 >
-                  <Icon className="size-3.5" aria-hidden="true" />
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
                   {t.label}
                 </button>
               );
