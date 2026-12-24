@@ -138,7 +138,7 @@ export function outdoorClearanceAt(pt: Pt): number {
 /** Exact segment-to-point distance helper used for conservative edge clearance */
 function segmentMinClearance(a: Pt, b: Pt): number {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  const steps = Math.max(1, Math.ceil(len / 3));
+  const steps = Math.max(1, Math.ceil(len / 1.5));
   let best = Infinity;
   for (let k = 0; k <= steps; k++) {
     const t = k / steps;

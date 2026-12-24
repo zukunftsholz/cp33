@@ -2,8 +2,21 @@ import { hallToGlobal, type Pt } from "../data/map";
 import type { KnownHall } from "../types";
 import { assetUrl } from "./assetUrl";
 
-/** Compact tuple in public/data/circles.json: [pos, name, zone, hall, flags(1=alipay,2=stamp,4=fig10_only), u, v, stamp_cond?, gx?, gy?] */
-export type CircleRow = [string, string, string, KnownHall | "TBD", number, number, number, string?, number?, number?];
+/** Compact tuple in public/data/circles.json: [pos, name, zone, hall, flags(1=alipay,2=stamp,4=fig10_only), u, v, stamp_cond?, gx?, gy?, cid?] */
+export type CircleRow = [string, string, string, KnownHall | "TBD", number, number, number, string?, number?, number?, number?];
+
+export const ALLCPP_EVENT_URL = "https://www.allcpp.cn/allcpp/event/event.do?event=7454";
+
+/** Build verified AllCPP circle URL using real id (`c/{id}.do`), falling back to verified eventorg search. */
+export function allcppCircleUrl(cid?: number, fallbackQuery?: string): string {
+  if (typeof cid === "number" && Number.isFinite(cid) && cid > 0) {
+    return `https://www.allcpp.cn/c/${cid}.do`;
+  }
+  if (fallbackQuery && fallbackQuery.trim()) {
+    return `https://www.allcpp.cn/allcpp/event/eventorg.do?event=7454&key=${encodeURIComponent(fallbackQuery.trim())}`;
+  }
+  return ALLCPP_EVENT_URL;
+}
 
 export interface CirclePack {
   v: number;

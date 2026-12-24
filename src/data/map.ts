@@ -931,7 +931,7 @@ export const ENTRY_CHECKPOINTS: Record<EntryChannel, EntryCheckpoint> = {
     label: "普通票入口（7.1H 安检检票）",
     short: "普票入口",
     portal: "7.1H 馆内蛇形排队 + 安检检票 · 官方蓝色路线：南广场 → 7.1H 南端入馆蛇形折返 → 7.1H 西北内口出至中央广场",
-    inside: { x: 590, y: 755 },
+    inside: { x: 586.9, y: 780.8 },
     outside: { x: 756, y: 1024 },
     crossing: [
       { x: 756, y: 1024 },
@@ -956,7 +956,7 @@ export const ENTRY_CHECKPOINTS: Record<EntryChannel, EntryCheckpoint> = {
       { x: 713.3, y: 815.0 },
       { x: 681.2, y: 847.2 },
       { x: 610.7, y: 776.7 },
-      { x: 590, y: 755 }
+      { x: 586.9, y: 780.8 }
     ],
     ringEnd: 24,
     ringAnchor: 24,
@@ -1274,10 +1274,11 @@ export const WALK_BOUNDS = polygonBounds(WALK_AREA);
 /** 0 m guide has no dimensioned fountain: this is a schematic exclusion, not a measured basin. */
 export const FOUNTAIN = { center: MAP_CENTER, radius: 15 };
 
-/** Arcades and central plaza remain open; commercial ring blocks are passable through their doors/gaps (BW experience). */
+/** Solid physical obstacles: exhibition halls, NH, landmark buildings, central commercial ring slices, and solid arcades (商业1-8). */
 export const HARD_OBSTACLE_POLYGONS: Pt[][] = [
   ...HALL_ORDER.map(h=>HALLS[h].polygon), ...LANDMARK_BLOCKS.map(b=>b.polygon),
-  ...COMMERCIAL_RING_BUILDINGS.map(b=>b.polygon)
+  ...COMMERCIAL_RING_BUILDINGS.map(b=>b.polygon),
+  ...ARCADES.map(a=>a.polygon)
 ];
 
 /**

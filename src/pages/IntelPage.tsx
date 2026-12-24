@@ -176,6 +176,25 @@ export default function IntelPage() {
                     <p className="mt-1.5 text-[12.5px] font-medium leading-relaxed opacity-85">{n.detail}</p>
                   </div>
                 </div>
+                {/\.(jpe?g|png|webp)$/i.test(n.sourceUrl) && (
+                  <a
+                    href={assetUrl(n.sourceUrl)}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={`查看原图：${n.title}`}
+                    className="group relative mt-3 block overflow-hidden rounded-[16px] bg-surface-lowest/30 ring-1 ring-current/15"
+                  >
+                    <img
+                      src={assetUrl(n.sourceUrl)}
+                      alt={`CP33 官方图：${n.title}`}
+                      loading="lazy"
+                      className="max-h-40 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                      官方原图 <ExternalLink className="size-2.5" aria-hidden="true" />
+                    </span>
+                  </a>
+                )}
                 <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-current/10 pt-2.5">
                   <span className="truncate text-[11px] font-semibold opacity-70">{n.sourceLabel}</span>
                   <a
@@ -506,6 +525,35 @@ export default function IntelPage() {
                   </div>
                 );
               })}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {(
+                [
+                  { label: "入场路线", src: "reference/cp33-official-entry.jpg" },
+                  { label: "离场路线", src: "reference/cp33-official-exit.jpg" },
+                  { label: "接驳专线", src: "reference/cp33-shuttle.jpg" },
+                  { label: "餐饮与设施", src: "reference/cp33-facilities-food.jpg" }
+                ] as const
+              ).map((img) => (
+                <a
+                  key={img.src}
+                  href={assetUrl(img.src)}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="group relative overflow-hidden rounded-[14px] bg-surface-container ring-1 ring-outline-variant/60"
+                >
+                  <img
+                    src={assetUrl(img.src)}
+                    alt={`CP33 官方图：${img.label}`}
+                    loading="lazy"
+                    className="aspect-[16/10] w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/75 via-black/40 to-transparent px-2.5 pb-1.5 pt-4 text-[11.5px] font-extrabold text-white">
+                    <span>{img.label}</span>
+                    <ExternalLink className="size-3 shrink-0 opacity-90" aria-hidden="true" />
+                  </span>
+                </a>
+              ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button variant="tonal" size="sm" leadingIcon={<MapIcon />} onClick={() => setPage("map")}>

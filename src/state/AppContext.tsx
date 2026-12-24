@@ -70,6 +70,8 @@ export interface FocusedBooth {
   fig10Only?: boolean;
   poiId?: string;
   sourceLabel?: string;
+  allcppId?: number;
+  allcppUrl?: string;
 }
 
 export interface AddCustomStopInput {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  allcppCircleUrl,
   buildPrimaryZones,
   FLAG_ALIPAY,
   FLAG_FIG10_ONLY,
@@ -38,6 +39,7 @@ export interface IndexedCircle {
   gx: number;
   gy: number;
   stampCond?: string;
+  cid?: number;
   kind: BoothKind;
   priority: number;
 }
@@ -94,7 +96,7 @@ function loadMapBoothDataset(): Promise<MapBoothDataset> {
       .then(([circlePack, entPack, precomputedZones]) => {
         const circles: IndexedCircle[] = [];
         for (const row of circlePack.items) {
-          const [pos, name, zone, hall, flags, u, v, stampCond] = row;
+          const [pos, name, zone, hall, flags, u, v, stampCond, , , cid] = row;
           if (hall === "TBD") continue;
           const pt = resolveCircleGlobal(row);
           if (!pt) continue;
@@ -113,6 +115,7 @@ function loadMapBoothDataset(): Promise<MapBoothDataset> {
             gx: pt.x,
             gy: pt.y,
             stampCond: stampCond || undefined,
+            cid: typeof cid === "number" ? cid : undefined,
             kind,
             priority
           });
@@ -216,7 +219,9 @@ function circleToHit(c: IndexedCircle): BoothHit {
       stampCond: c.stampCond,
       alipay: (c.flags & FLAG_ALIPAY) !== 0,
       fig10Only: (c.flags & FLAG_FIG10_ONLY) !== 0,
-      sourceLabel: "CP33 终宣全量数据"
+      sourceLabel: "CP33 终宣全量数据",
+      allcppId: c.cid,
+      allcppUrl: allcppCircleUrl(c.cid, c.name)
     }
   };
 }

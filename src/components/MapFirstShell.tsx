@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  ExternalLink,
   Flame,
   Image as ImageIcon,
   Layers,
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import { EVENT } from "../data/event";
 import { HALLS } from "../data/map";
-import { normalizePrimaryZone } from "../lib/boothData";
+import { OFFICIAL_HALL_IMAGES, normalizePrimaryZone } from "../lib/boothData";
 import { LOCAL_BUILD_ID, fetchRemoteVersion, readAutoRefresh, refreshLocalData } from "../lib/cacheSync";
 import { formatDistance, formatDuration, formatHHMM } from "../lib/planner";
 import { useApp } from "../state/AppContext";
@@ -603,6 +604,19 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                     <HallChip hall={focusedBooth.hall} className="!h-6 !text-[10.5px]" />
                     {focusedBooth.stampCond && <Badge tone="ember">★ 集章</Badge>}
                     {focusedBooth.alipay && <Badge tone="indigo">碰一下</Badge>}
+                    {focusedBooth.allcppUrl && (
+                      <a
+                        href={focusedBooth.allcppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`在无差别同人站查看 ${focusedBooth.name}`}
+                        title={focusedBooth.allcppId ? "前往无差别同人站社团页" : "在无差别同人站搜索该社团"}
+                        className="inline-flex h-6 items-center gap-1 rounded-[8px] bg-surface-container-high px-2 text-[11px] font-extrabold text-primary hover:bg-primary-container"
+                      >
+                        CPP
+                        <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    )}
                   </div>
                   <p className="mt-1.5 text-[14.5px] font-extrabold leading-snug text-on-surface">
                     {focusedBooth.name}
@@ -654,8 +668,21 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             </div>
           ) : selectedHall ? (
             <div className="space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex items-start justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => openOfficialHallMap(toOfficialKey(selectedHall))}
+                  title={`查看 ${selectedHall} 官方馆图原图`}
+                  className="group relative h-[54px] w-[88px] shrink-0 overflow-hidden rounded-[12px] bg-surface-container ring-1 ring-outline-variant/60"
+                >
+                  <img
+                    src={OFFICIAL_HALL_IMAGES[toOfficialKey(selectedHall)].src}
+                    alt={`${selectedHall} 官方馆图缩略图`}
+                    loading="lazy"
+                    className="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                </button>
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="rounded-[8px] bg-inverse-surface px-2 py-0.5 font-display text-[12px] font-extrabold text-inverse-on-surface">
                       {HALLS[selectedHall].name}
@@ -664,7 +691,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                       已排 {hallStops.length} 站
                     </span>
                   </div>
-                  <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-on-surface-variant">
+                  <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-on-surface-variant">
                     {HALLS[selectedHall].blurb}
                   </p>
                 </div>

@@ -18,7 +18,7 @@ import {
   type LucideIcon
 } from "lucide-react";
 import { CATALOG } from "../data/pois";
-import { loadCircles, loadEnterprise, normalizePrimaryZone, type CircleRow, type EnterpriseBooth } from "../lib/boothData";
+import { allcppCircleUrl, loadCircles, loadEnterprise, normalizePrimaryZone, type CircleRow, type EnterpriseBooth } from "../lib/boothData";
 import { ORDER_MODE_META } from "../lib/planner";
 import { useApp } from "../state/AppContext";
 import { Kbd, cn } from "./ui";
@@ -313,7 +313,7 @@ export function CommandPalette() {
     }
     if (circles && hits.length < 8) {
       for (const row of circles) {
-        const [pos, name, zone, hall, flags, u, v, sc, gx, gy] = row;
+        const [pos, name, zone, hall, flags, u, v, sc, gx, gy, cid] = row;
         const hay = normalize(`${pos} ${name} ${zone} ${hall}`);
         if (tokens.every((t) => hay.includes(normalize(t)))) {
           hits.push({
@@ -336,7 +336,9 @@ export function CommandPalette() {
                 zone,
                 category: pos.startsWith("游") ? "special" : "zone",
                 stampCond: sc,
-                alipay: (flags & 1) !== 0
+                alipay: (flags & 1) !== 0,
+                allcppId: typeof cid === "number" ? cid : undefined,
+                allcppUrl: allcppCircleUrl(cid, name)
               });
             }
           });

@@ -21,6 +21,7 @@ import {
   FLAG_ALIPAY,
   FLAG_FIG10_ONLY,
   FLAG_STAMP,
+  allcppCircleUrl,
   buildZoneTours,
   loadCircles,
   loadEnterprise,
@@ -385,7 +386,7 @@ export default function ExplorePage() {
   }
 
   function addCircleToTrip(row: CircleRow, asHot = false) {
-    const [pos, name, zone, hall, flags, u, v, sc, gx, gy] = row;
+    const [pos, name, zone, hall, flags, u, v, sc, gx, gy, cid] = row;
     const existingUid = tripStopByCode.get(norm(pos));
     if (existingUid) {
       openEditStop(existingUid);
@@ -423,7 +424,9 @@ export default function ExplorePage() {
       zone,
       category: pos.startsWith("游") ? "special" : "zone",
       stampCond: sc,
-      alipay: (flags & FLAG_ALIPAY) !== 0
+      alipay: (flags & FLAG_ALIPAY) !== 0,
+      allcppId: typeof cid === "number" ? cid : undefined,
+      allcppUrl: allcppCircleUrl(cid, name)
     });
     showToast(`${asHot ? "已标热门并加入：" : "已加入并定位："}${pos}`, {
       tone: "success",
@@ -724,9 +727,10 @@ export default function ExplorePage() {
             <>
               <div className="space-y-1.5">
                 {circleResults.slice(0, visibleCount).map((row) => {
-                  const [pos, name, zone, hall, flags, u, v, sc, gx, gy] = row;
+                  const [pos, name, zone, hall, flags, u, v, sc, gx, gy, cid] = row;
                   const existingUid = tripStopByCode.get(norm(pos));
                   const isFocused = focusedBooth?.id === `cir-${pos}`;
+                  const cppUrl = allcppCircleUrl(cid, name);
                   return (
                     <article
                       key={`${pos}-${name}`}
@@ -754,7 +758,9 @@ export default function ExplorePage() {
                             category: pos.startsWith("游") ? "special" : "zone",
                             stampCond: sc,
                             alipay: (flags & FLAG_ALIPAY) !== 0,
-                            fig10Only: (flags & FLAG_FIG10_ONLY) !== 0
+                            fig10Only: (flags & FLAG_FIG10_ONLY) !== 0,
+                            allcppId: typeof cid === "number" ? cid : undefined,
+                            allcppUrl: cppUrl
                           })
                         }
                         className="min-w-0 flex-1 text-left"
@@ -766,6 +772,18 @@ export default function ExplorePage() {
                           <HallChip hall={hall} className="!h-5 !px-1.5 !text-[10px]" />
                           {(flags & FLAG_STAMP) !== 0 && <span className="text-[10px] font-extrabold text-primary">★</span>}
                           {(flags & FLAG_ALIPAY) !== 0 && <span className="text-[10px] font-extrabold text-secondary">支</span>}
+                          <a
+                            href={cppUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`在无差别同人站查看 ${name}`}
+                            title={typeof cid === "number" ? "前往无差别同人站社团页" : "在无差别同人站搜索该社团"}
+                            className="inline-flex h-5 items-center gap-0.5 rounded-[7px] bg-surface-container-high px-1.5 text-[10px] font-extrabold text-primary hover:bg-primary-container"
+                          >
+                            CPP
+                            <ExternalLink className="size-2.5 shrink-0" aria-hidden="true" />
+                          </a>
                         </div>
                         <p className="mt-1 truncate text-[13px] font-extrabold text-on-surface">{name}</p>
                         {zone && <p className="truncate text-[10.5px] font-medium text-on-surface-variant">{zone}</p>}

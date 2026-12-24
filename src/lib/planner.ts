@@ -212,7 +212,33 @@ interface LoopPortal {
  * reference 离场模式下「起点→终点」是一条开放路径（检票口内侧 → 最可能使用的馆间出口内侧），
  * 其余模式 start === end（闭环 / 回到原点）。外部入场 / 离场步行是固定常数，不影响排序。
  */
-function costMatrix(nodes: SolveNode[], start: Point, end: Point, opts: NavSearchOptions): Distance {
+function regularEntryFork(): Point {
+  const cross = ENTRY_CHECKPOINTS.regular.crossing;
+  return cross.length >= 3 ? cross[cross.length - 3] : ENTRY_CHECKPOINTS.regular.inside;
+}
+
+/** 普票经 7.1H 蛇形排队完毕后，动态评估从西北门 G19 还是北门 G20 出缓冲馆更近 */
+function regularEntrySources(): GateCandidateSource[] {
+  const fork = regularEntryFork();
+  const gates = ["7.1H-G19", "7.1H-G20"]
+    .map((id) => HALLS["7.1H"].gates.find((g) => g.id === id))
+    .filter((g): g is HallGate => Boolean(g));
+  if (gates.length === 0) {
+    return [{ gate: null, point: ENTRY_CHECKPOINTS.regular.inside, initCostM: 0, initRawM: 0 }];
+  }
+  return gates.map((gate) => {
+    const d = interiorDistanceM(fork, gate.inside);
+    return { gate, point: gate.outside, initCostM: d, initRawM: d };
+  });
+}
+
+function costMatrix(
+  nodes: SolveNode[],
+  start: Point,
+  end: Point,
+  opts: NavSearchOptions,
+  startSources?: GateCandidateSource[]
+): Distance {
   const n = nodes.length,
     size = n + 2;
   const matrix = new Float64Array(size * size).fill(Infinity);
@@ -221,10 +247,17 @@ function costMatrix(nodes: SolveNode[], start: Point, end: Point, opts: NavSearc
     { stop: null, coord: start },
     { stop: null, coord: end }
   ];
-  const candidates = all.map(({ stop, coord }) => exits(stop, coord));
+  const candidates = all.map(({ stop, coord }, idx) =>
+    idx === n && startSources ? startSources : exits(stop, coord)
+  );
   for (let i = 0; i < size; i++) {
     const { stop, coord } = all[i];
-    const key = [stop?.hall ?? "O", coord.x, coord.y, opts.avoidCrowd ? opts.crowd : "off"].join(":");
+    const key = [
+      i === n && startSources ? "R71" : stop?.hall ?? "O",
+      coord.x,
+      coord.y,
+      opts.avoidCrowd ? opts.crowd : "off"
+    ].join(":");
     let row = costRows.get(key);
     let freeRow: Float64Array | undefined;
     for (let j = i + 1; j < size; j++) {
@@ -389,8 +422,10 @@ export function optimizeStopOrder(
   const startCoord = portalOrigin ? ENTRY_CHECKPOINTS[channel].inside : ORIGINS[origin].point;
   const exitMode: ExitMode = opts.exitMode === "portal" ? "portal" : "reference";
 
+  const startSources = portalOrigin && channel === "regular" ? regularEntrySources() : undefined;
+
   const solveOrder = (endCoord: Point): Stop[] | null => {
-    const dist = costMatrix(nodes, startCoord, endCoord, opts);
+    const dist = costMatrix(nodes, startCoord, endCoord, opts, startSources);
     const order = n <= 13 ? exactPath(n, dist) : approximatePath(n, dist);
     if (order.length !== n) return null;
     // 闭环（起点=终点）两个方向成本相同：并列时保留输入顺序更靠前的站点在前。
@@ -663,24 +698,29 @@ function solveEntryLeg(
       finalRawM: initRawM
     })
   );
-  let insideRes = searchGatedPath(
-    [{ gate: null, point: cp.inside, initCostM: 0 }],
-    targets,
-    { crowd, avoidCrowd, withinPaid: true }
-  );
+  const isRegular = channel === "regular";
+  const sources: GateCandidateSource[] = isRegular
+    ? regularEntrySources()
+    : [{ gate: null, point: cp.inside, initCostM: 0 }];
+  let insideRes = searchGatedPath(sources, targets, { crowd, avoidCrowd, withinPaid: true });
   if (!insideRes.found) {
-    insideRes = searchGatedPath([{ gate: null, point: cp.inside, initCostM: 0 }], targets, {
-      crowd,
-      avoidCrowd
-    });
+    insideRes = searchGatedPath(sources, targets, { crowd, avoidCrowd });
   }
   if (!insideRes.found) return null;
   const approach = buildOutsideApproach(origin, channel);
-  // 过检等效折线（outside → inside）：7.1H 整馆排队按馆外通道等效；其余为直线
-  const cross = cp.crossing.length >= 2 ? cp.crossing : [cp.outside, cp.inside];
-  const crossM = polylineLengthM(cross);
+  const srcGate = insideRes.sourceGate;
   const tgtGate = insideRes.targetGate;
-  const points: Point[] = [...approach.points, ...cross.slice(1), ...insideRes.points];
+  const useFork = isRegular && srcGate && cp.crossing.length >= 3;
+  // 过检等效折线（outside → 7.1H 排队终点 → 动态选出的 G19/G20）；其余通道为直线
+  const cross = useFork
+    ? cp.crossing.slice(0, -2)
+    : cp.crossing.length >= 2
+      ? cp.crossing
+      : [cp.outside, cp.inside];
+  const crossM = polylineLengthM(cross);
+  const points: Point[] = useFork
+    ? [...approach.points, ...cross.slice(1), srcGate.inside, srcGate.point, ...insideRes.points]
+    : [...approach.points, ...cross.slice(1), ...insideRes.points];
   let interiorM = 0;
   if (tgtGate) {
     const path = indoor(tgtGate.hall, tgtGate.inside, toCoord);
@@ -701,7 +741,7 @@ function solveEntryLeg(
     fromHall: "TBD",
     toHall: to.hall,
     points: dedupePoints(points),
-    gateOut: null,
+    gateOut: useFork ? gateRef(srcGate) : null,
     gateIn: gateRef(tgtGate),
     via: "entry",
     entryChannel: channel,
@@ -1345,9 +1385,10 @@ export function legGateHint(leg: RouteLeg | undefined | null): string | null {
   if (leg.via === "same-hall") return "同馆步行";
   const cp = leg.entryChannel ? ENTRY_CHECKPOINTS[leg.entryChannel] : null;
   if (leg.fromHub && cp) {
+    const outHint = leg.gateOut ? `（经 ${gateDirection(leg.gateOut)} 出缓冲馆）` : "";
     return leg.gateIn
-      ? `从${cp.short}入场 · 经 ${gateDirection(leg.gateIn)} 入馆`
-      : `从${cp.short}入场`;
+      ? `从${cp.short}入场${outHint} · 经 ${gateDirection(leg.gateIn)} 入馆`
+      : `从${cp.short}入场${outHint}`;
   }
   if (leg.toHub && leg.exitPortal) {
     const ex = EXIT_PORTALS[leg.exitPortal];
