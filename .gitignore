@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+*.local
+research
+research_raw
+# Stray zero-byte files from earlier shell quoting
+'
+1))
+1]
+1])
+2])

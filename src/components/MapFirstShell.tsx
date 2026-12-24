@@ -1,0 +1,752 @@
+import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Box,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Flame,
+  Image as ImageIcon,
+  Layers,
+  ListChecks,
+  LoaderCircle,
+  Map as MapIcon,
+  MapPin,
+  Moon,
+  Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Route,
+  Search,
+  Share2,
+  Sparkles,
+  Sun,
+  X
+} from "lucide-react";
+import { EVENT } from "../data/event";
+import { HALLS } from "../data/map";
+import { formatDistance, formatDuration, formatHHMM } from "../lib/planner";
+import { useApp } from "../state/AppContext";
+import type { KnownHall, PageId, Stop } from "../types";
+import { CampusMap2D } from "./MapView";
+import { OfficialMapViewer, type OfficialMapKey } from "./OfficialMapViewer";
+import { BrandMark } from "./Brand";
+import { Badge, Button, IconButton, cn } from "./ui";
+import { HallChip } from "./meta";
+
+const Venue3D = lazy(() => import("./Venue3D"));
+
+const DRAWER_TABS: Array<{ id: Exclude<PageId, "map">; label: string; icon: typeof Route }> = [
+  { id: "explore", label: "找摊", icon: Compass },
+  { id: "plan", label: "行程", icon: Route },
+  { id: "intel", label: "情报", icon: Newspaper },
+  { id: "list", label: "清单", icon: ListChecks }
+];
+
+function detectWebGL(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+class Map3DBoundary extends Component<{ children: ReactNode; onFallback: () => void }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-surface-container px-6 text-center">
+          <Box className="size-8 text-on-surface-variant" aria-hidden="true" />
+          <p className="text-[14px] font-extrabold text-on-surface">3D 沙盘暂时无法加载</p>
+          <Button variant="filled" leadingIcon={<MapIcon />} onClick={this.props.onFallback}>
+            切回 2D 平面
+          </Button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function LayerPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold transition-colors",
+        active
+          ? "bg-secondary-container text-on-secondary-container shadow-soft"
+          : "bg-surface-lowest/88 text-on-surface-variant hover:text-on-surface"
+      )}
+    >
+      {active && <Check className="size-3" strokeWidth={3.2} aria-hidden="true" />}
+      {children}
+    </button>
+  );
+}
+
+function toOfficialKey(h: string): OfficialMapKey {
+  if (h === "1.1H" || h === "2.1H" || h === "3H" || h === "4.1H" || h === "5.1H" || h === "6.1H" || h === "8.1H") {
+    return h;
+  }
+  return "all";
+}
+
+export function MapFirstShell({ children }: { children: ReactNode }) {
+  const {
+    page,
+    setPage,
+    trip,
+    plan,
+    resolvedTheme,
+    setThemePref,
+    setCommandOpen,
+    openShare,
+    openEditStop,
+    openAdd,
+    addCustomStop,
+    showToast,
+    mapMode,
+    setMapMode,
+    officialKey,
+    setOfficialKey,
+    selectedHall,
+    setSelectedHall,
+    focusedBooth,
+    clearFocusedBooth,
+    drawerOpen,
+    setDrawerOpen,
+    sheetSnap,
+    setSheetSnap,
+    openDrawerTab,
+    openOfficialHallMap,
+    optimizeNow,
+    setOrderMode,
+    setTicket,
+    setCoser
+  } = useApp();
+
+  const supports3D = useMemo(detectWebGL, []);
+  const [showPaidArea, setShowPaidArea] = useState(true);
+  const [showBooths, setShowBooths] = useState(true);
+  const [showAllGates, setShowAllGates] = useState(false);
+  const [showFacilities, setShowFacilities] = useState(true);
+  const [showPerimeterGates, setShowPerimeterGates] = useState(true);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  // Normalize "map" page to "explore" inside the floating drawer since the map is ALWAYS visible
+  const activeTab: Exclude<PageId, "map"> = page === "map" ? "explore" : page;
+  const wideDrawer = activeTab === "intel" || activeTab === "list";
+  const drawerWidth = wideDrawer ? 560 : 400;
+  const mapInsetLeft = isDesktop && drawerOpen && mapMode !== "official" ? drawerWidth + 16 : 0;
+  const mapInsetBottom = !isDesktop && sheetSnap !== "peek" ? (sheetSnap === "full" ? 560 : 350) : 0;
+
+  const focusedInTrip = useMemo(() => {
+    if (!focusedBooth?.boothCode) return undefined;
+    const k = focusedBooth.boothCode.toLowerCase().replace(/\s+/g, "");
+    return trip.stops.find((s) => s.boothCode?.toLowerCase().replace(/\s+/g, "") === k);
+  }, [focusedBooth, trip.stops]);
+
+  const hallStops = useMemo(
+    () => (selectedHall ? plan.scheduled.filter((s) => s.stop.hall === selectedHall) : []),
+    [selectedHall, plan.scheduled]
+  );
+
+  function handleSelectStop(stop: Stop) {
+    openEditStop(stop.uid);
+  }
+
+  function handleSelectHall(h: KnownHall) {
+    clearFocusedBooth();
+    setSelectedHall(h);
+  }
+
+  function handleAddFocusedBooth(asHot = false) {
+    if (!focusedBooth) return;
+    if (focusedInTrip) {
+      openEditStop(focusedInTrip.uid);
+      return;
+    }
+    addCustomStop({
+      name: `${focusedBooth.name}${focusedBooth.zone ? ` · ${focusedBooth.zone.split("-")[0]}` : ""}`.slice(0, 60),
+      category: focusedBooth.category,
+      hall: focusedBooth.hall,
+      boothCode: focusedBooth.boothCode,
+      u: focusedBooth.u,
+      v: focusedBooth.v,
+      sourceLabel: focusedBooth.sourceLabel ?? "CP33 终宣全量数据",
+      desc: [
+        focusedBooth.zone ? `专区/街道：${focusedBooth.zone}` : "",
+        focusedBooth.stampCond ? `集章：${focusedBooth.stampCond}` : "",
+        focusedBooth.stampPrize ? `奖品：${focusedBooth.stampPrize}` : "",
+        focusedBooth.alipay ? "支付宝碰一下打卡点" : ""
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      priority: asHot || focusedBooth.stampCond ? "high" : "normal",
+      hot: asHot ? true : undefined,
+      dwellMin: focusedBooth.category === "enterprise" ? 15 : 10
+    });
+    showToast(`${asHot ? "已标热门：" : "已加入："}${focusedBooth.boothCode ? `${focusedBooth.boothCode} ` : ""}${focusedBooth.name}`, {
+      tone: "success",
+      actionLabel: "看行程",
+      onAction: () => openDrawerTab("plan")
+    });
+  }
+
+  function cycleSheet() {
+    setSheetSnap(sheetSnap === "peek" ? "half" : sheetSnap === "half" ? "full" : "peek");
+  }
+
+  const channelLabel = trip.ticket === "vip" ? "VIP" : trip.coser ? "COSER" : "普票";
+  const sheetHeightClass =
+    sheetSnap === "peek" ? "h-[112px]" : sheetSnap === "half" ? "h-[48dvh]" : "h-[84dvh]";
+
+  return (
+    <div className="relative h-dvh w-screen overflow-hidden bg-background text-on-surface">
+      {/* ———— 绝对中心：全视口交互地图画布 ———— */}
+      <div className="fixed inset-0 z-0" data-map-canvas="true">
+        {mapMode === "official" ? (
+          <OfficialMapViewer
+            activeKey={officialKey}
+            onChangeKey={setOfficialKey}
+            className={cn(
+              "h-full w-full rounded-none p-2 pt-[66px] lg:pt-16",
+              isDesktop && drawerOpen && (wideDrawer ? "lg:pl-[584px]" : "lg:pl-[424px]")
+            )}
+          />
+        ) : mapMode === "3d" && supports3D ? (
+          <Map3DBoundary onFallback={() => setMapMode("2d")}>
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-surface-container">
+                  <LoaderCircle className="size-7 animate-spin text-primary" aria-hidden="true" />
+                </div>
+              }
+            >
+              <Venue3D
+                selectedHall={selectedHall}
+                activeStopUid={null}
+                onSelectHall={handleSelectHall}
+                onSelectStop={handleSelectStop}
+                showAllGates={showAllGates}
+                showPerimeterGates={showPerimeterGates}
+                onFallback={() => setMapMode("2d")}
+                showSoftZones={false}
+                showPaidArea={showPaidArea}
+                showBooths={showBooths}
+                insetLeft={mapInsetLeft}
+                insetTop={isDesktop ? 12 : 92}
+                insetBottom={isDesktop ? 56 : 122}
+              />
+            </Suspense>
+          </Map3DBoundary>
+        ) : (
+          <CampusMap2D
+            className="rounded-none"
+            insetLeft={mapInsetLeft}
+            insetBottom={mapInsetBottom}
+            controlsClassName="!bottom-[124px] lg:!bottom-16 !right-3"
+            selectedHall={selectedHall}
+            onSelectHall={handleSelectHall}
+            activeStopUid={null}
+            onSelectStop={handleSelectStop}
+            showAllGates={showAllGates}
+            showSoftZones={false}
+            showPerimeterGates={showPerimeterGates}
+            showPaidArea={showPaidArea}
+            showFacilities={showFacilities}
+            showBooths={showBooths}
+          />
+        )}
+      </div>
+
+      {/* ———— 桌面端：右上角悬浮模式切换 + 实时路线摘要胶囊 ———— */}
+      <div className="pointer-events-none fixed right-3 top-3 z-20 hidden flex-col items-end gap-2 lg:flex">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-surface-lowest/92 p-1 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
+          {(
+            [
+              { id: "2d", label: "2D 平面", icon: MapIcon, disabled: false },
+              { id: "3d", label: "3D 沙盘", icon: Box, disabled: !supports3D },
+              { id: "official", label: "官方馆图", icon: ImageIcon, disabled: false }
+            ] as const
+          ).map((m) => {
+            const active = mapMode === m.id;
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                disabled={m.disabled}
+                aria-pressed={active}
+                onClick={() => setMapMode(m.id)}
+                className={cn(
+                  "state-layer inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold transition-colors disabled:opacity-40",
+                  active
+                    ? "bg-primary text-on-primary shadow-soft"
+                    : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+                )}
+              >
+                <Icon className="size-3.5" aria-hidden="true" />
+                {m.label}
+              </button>
+            );
+          })}
+          <span className="mx-0.5 h-5 w-px bg-outline-variant/70" aria-hidden="true" />
+          <IconButton
+            size="sm"
+            variant="ghost"
+            label={resolvedTheme === "dark" ? "切换浅色" : "切换深色"}
+            onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
+          >
+            {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </IconButton>
+          <IconButton size="sm" variant="ghost" label="分享路书" onClick={openShare}>
+            <Share2 className="size-4" />
+          </IconButton>
+        </div>
+
+        {/* 悬浮实时路线胶囊（一键切通道 / 重排 / 打开行程） */}
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface-lowest/94 px-3 py-1.5 text-[11.5px] font-bold text-on-surface shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/65">
+          <button
+            type="button"
+            onClick={() => openDrawerTab("plan")}
+            className="inline-flex items-center gap-1.5 hover:opacity-80"
+          >
+            <Route className="size-3.5 text-primary" aria-hidden="true" />
+            <span className="tabular font-extrabold">{plan.scheduled.length} 站</span>
+            <span className="opacity-45">·</span>
+            <span className="tabular">{formatDistance(plan.totalDistanceM)}</span>
+            <span className="opacity-45">·</span>
+            <span className="tabular">{formatDuration(plan.totalWalkMin)}</span>
+            {plan.returnMin !== null && (
+              <>
+                <span className="opacity-45">·</span>
+                <span className="tabular font-extrabold text-primary">{formatHHMM(plan.returnMin)} 回</span>
+              </>
+            )}
+          </button>
+          <span className="h-3.5 w-px bg-outline-variant" aria-hidden="true" />
+          <button
+            type="button"
+            title="点击切换入场通道：普票 → COSER → VIP"
+            onClick={() => {
+              if (trip.ticket === "regular" && !trip.coser) setCoser(true);
+              else if (trip.ticket === "regular" && trip.coser) {
+                setCoser(false);
+                setTicket("vip");
+              } else {
+                setTicket("regular");
+                setCoser(false);
+              }
+            }}
+            className="rounded-full bg-secondary-container px-2 py-0.5 text-[10.5px] font-extrabold text-on-secondary-container hover:opacity-90"
+          >
+            {channelLabel}
+          </button>
+          <button
+            type="button"
+            title="按最少步行重排路线"
+            onClick={() => (trip.orderMode === "custom" ? setOrderMode("distance") : optimizeNow())}
+            className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10.5px] font-extrabold text-on-primary hover:opacity-90"
+          >
+            <Sparkles className="size-2.5" aria-hidden="true" /> 重排
+          </button>
+        </div>
+      </div>
+
+      {/* ———— 桌面端：收起状态时的左上角悬浮唤起胶囊 ———— */}
+      {!drawerOpen && (
+        <div className="fixed left-3 top-3 z-20 hidden items-center gap-2 lg:flex">
+          <div className="flex items-center gap-1.5 rounded-full bg-surface-lowest/94 p-1.5 pr-2 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
+            <BrandMark size={30} />
+            <span className="font-display text-[15px] font-extrabold text-on-surface">循火 CP33</span>
+            <button
+              type="button"
+              onClick={() => openDrawerTab("explore")}
+              className="state-layer ml-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-extrabold text-on-primary"
+            >
+              <Search className="size-3.5" aria-hidden="true" /> 找摊
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="展开侧栏面板"
+              className="state-layer grid size-8 place-items-center rounded-full bg-surface-container-high text-on-surface"
+            >
+              <PanelLeftOpen className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ———— 桌面端：左侧悬浮工作抽屉（找摊 / 行程 / 情报 / 清单） ———— */}
+      <aside
+        aria-label="CP33 工作台面板"
+        style={{ width: drawerWidth }}
+        className={cn(
+          "fixed bottom-3 left-3 top-3 z-20 hidden flex-col overflow-hidden rounded-[28px] bg-surface-lowest/92 shadow-strong backdrop-blur-xl ring-1 ring-outline-variant/65 transition-[transform,opacity,width] duration-200 lg:flex",
+          !drawerOpen && "pointer-events-none -translate-x-[110%] opacity-0"
+        )}
+      >
+        {/* 抽屉顶部栏 */}
+        <div className="shrink-0 space-y-2.5 border-b border-outline-variant/55 px-3.5 pb-3 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMapMode("2d");
+                setSelectedHall(null);
+                clearFocusedBooth();
+              }}
+              className="flex min-w-0 items-center gap-2 text-left"
+              title="回到全馆地图视野"
+            >
+              <BrandMark size={30} />
+              <span className="min-w-0">
+                <span className="flex items-baseline gap-1">
+                  <span className="font-display text-[17px] font-extrabold leading-none text-on-surface">循火</span>
+                  <span className="font-display text-[10px] font-extrabold uppercase tracking-[0.14em] text-primary">CP33</span>
+                </span>
+                <span className="mt-0.5 block truncate text-[10px] font-semibold text-on-surface-variant">
+                  终宣 {EVENT.lastVerified} · 10,148 摊 · 225 企业
+                </span>
+              </span>
+            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                aria-label="快速命令搜索"
+                className="state-layer inline-flex h-8 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11px] font-bold text-on-surface-variant"
+              >
+                <Search className="size-3.5" aria-hidden="true" />
+                <span>Ctrl K</span>
+              </button>
+              <IconButton
+                size="sm"
+                variant="ghost"
+                label="收起侧栏看全图"
+                onClick={() => setDrawerOpen(false)}
+              >
+                <PanelLeftClose className="size-4" />
+              </IconButton>
+            </div>
+          </div>
+
+          <nav aria-label="功能切换" className="grid grid-cols-4 gap-1 rounded-full bg-surface-container p-1">
+            {DRAWER_TABS.map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setPage(t.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "state-layer inline-flex h-8 items-center justify-center gap-1 rounded-full text-[12px] font-extrabold transition-colors",
+                    active
+                      ? "bg-surface-lowest text-primary shadow-soft"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  )}
+                >
+                  <Icon className="size-3.5" aria-hidden="true" />
+                  {t.label}
+                  {t.id === "plan" && trip.stops.length > 0 && (
+                    <span className="tabular rounded-full bg-primary-container px-1 text-[10px] text-on-primary-container">
+                      {trip.stops.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* 抽屉内容区（独立滚动，不影响地图） */}
+        <div id="main-content" className="@container thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+          {children}
+        </div>
+      </aside>
+
+      {/* ———— 地图悬浮图层胶囊（仅 2D / 3D 显示，官方馆图自动隐藏） ———— */}
+      {mapMode !== "official" && (
+        <div
+          style={{ left: isDesktop && drawerOpen ? drawerWidth + 24 : 12 }}
+          className="pointer-events-none fixed bottom-3 right-28 z-10 hidden items-center gap-1.5 lg:flex"
+        >
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-full bg-surface-lowest/88 p-1 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/55">
+            <Layers className="ml-1.5 mr-0.5 size-3.5 text-on-surface-variant" aria-hidden="true" />
+            <LayerPill active={showBooths} onClick={() => setShowBooths((v) => !v)}>摊位</LayerPill>
+            <LayerPill active={showPaidArea} onClick={() => setShowPaidArea((v) => !v)}>付费区</LayerPill>
+            <LayerPill active={showFacilities} onClick={() => setShowFacilities((v) => !v)}>设施</LayerPill>
+            <LayerPill active={showAllGates} onClick={() => setShowAllGates((v) => !v)}>馆门</LayerPill>
+            <LayerPill active={showPerimeterGates} onClick={() => setShowPerimeterGates((v) => !v)}>外环</LayerPill>
+          </div>
+        </div>
+      )}
+
+      {/* ———— 悬浮定位卡片（摊位信标 / 选中展馆） ———— */}
+      {(focusedBooth || selectedHall) && mapMode !== "official" && (
+        <div
+          className={cn(
+            "fixed z-20 w-[min(320px,calc(100vw-24px))] rounded-[24px] bg-surface-lowest/95 p-3.5 shadow-strong backdrop-blur-xl ring-1 ring-outline-variant/70",
+            isDesktop
+              ? "bottom-16 right-[72px]"
+              : sheetSnap === "peek"
+                ? "bottom-[176px] left-3 right-3 w-auto"
+                : "hidden"
+          )}
+        >
+          {focusedBooth ? (
+            <div className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {focusedBooth.boothCode && (
+                      <span className="rounded-[8px] bg-primary-container px-2 py-0.5 font-display text-[12px] font-extrabold tabular text-on-primary-container">
+                        {focusedBooth.boothCode}
+                      </span>
+                    )}
+                    <HallChip hall={focusedBooth.hall} className="!h-6 !text-[10.5px]" />
+                    {focusedBooth.stampCond && <Badge tone="ember">★ 集章</Badge>}
+                    {focusedBooth.alipay && <Badge tone="indigo">碰一下</Badge>}
+                  </div>
+                  <p className="mt-1.5 text-[14.5px] font-extrabold leading-snug text-on-surface">
+                    {focusedBooth.name}
+                  </p>
+                  {focusedBooth.zone && (
+                    <p className="mt-0.5 text-[11.5px] font-medium text-on-surface-variant">{focusedBooth.zone}</p>
+                  )}
+                  {focusedBooth.stampCond && (
+                    <p className="mt-1 text-[11px] font-semibold text-primary">
+                      集章：{focusedBooth.stampCond}
+                      {focusedBooth.stampPrize ? ` · 礼：${focusedBooth.stampPrize}` : ""}
+                    </p>
+                  )}
+                </div>
+                <IconButton size="sm" variant="ghost" label="关闭定位卡" onClick={clearFocusedBooth}>
+                  <X className="size-4" />
+                </IconButton>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant={focusedInTrip ? "tonal" : "filled"}
+                  className="flex-1"
+                  leadingIcon={focusedInTrip ? <Check /> : <Plus />}
+                  onClick={() => handleAddFocusedBooth(false)}
+                >
+                  {focusedInTrip ? "已在行程 · 编辑" : "加入路线"}
+                </Button>
+                {!focusedInTrip && (
+                  <Button
+                    size="sm"
+                    variant="tonal"
+                    leadingIcon={<Flame />}
+                    onClick={() => handleAddFocusedBooth(true)}
+                  >
+                    热门
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outlined"
+                  leadingIcon={<ImageIcon />}
+                  onClick={() => openOfficialHallMap(toOfficialKey(focusedBooth.hall))}
+                >
+                  馆图
+                </Button>
+              </div>
+            </div>
+          ) : selectedHall ? (
+            <div className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-[8px] bg-inverse-surface px-2 py-0.5 font-display text-[12px] font-extrabold text-inverse-on-surface">
+                      {HALLS[selectedHall].name}
+                    </span>
+                    <span className="text-[11px] font-bold text-on-surface-variant">
+                      已排 {hallStops.length} 站
+                    </span>
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-on-surface-variant">
+                    {HALLS[selectedHall].blurb}
+                  </p>
+                </div>
+                <IconButton size="sm" variant="ghost" label="关闭展馆卡" onClick={() => setSelectedHall(null)}>
+                  <X className="size-4" />
+                </IconButton>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="filled"
+                  className="flex-1"
+                  leadingIcon={<MapPin />}
+                  onClick={() => openOfficialHallMap(toOfficialKey(selectedHall))}
+                >
+                  看 {selectedHall} 官方原图
+                </Button>
+                <Button
+                  size="sm"
+                  variant="tonal"
+                  onClick={() => openDrawerTab("explore")}
+                >
+                  搜摊位
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* ———— 移动端：顶部悬浮搜索 + 视图切换条 ———— */}
+      <div className="safe-top pointer-events-none fixed left-2.5 right-2.5 top-2.5 z-20 flex flex-col gap-1.5 lg:hidden">
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface-lowest/94 p-1.5 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
+          <BrandMark size={30} />
+          <button
+            type="button"
+            onClick={() => {
+              setPage("explore");
+              setSheetSnap("full");
+            }}
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-surface-container-high px-3 py-1.5 text-left text-[12.5px] font-semibold text-on-surface-variant"
+          >
+            <Search className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">搜 10,148 摊位 / 展位 / 专区…</span>
+          </button>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            label={resolvedTheme === "dark" ? "切换浅色" : "切换深色"}
+            onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
+          >
+            {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </IconButton>
+        </div>
+
+        <div className="pointer-events-auto flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-0.5 rounded-full bg-surface-lowest/92 p-0.5 shadow-soft backdrop-blur-xl ring-1 ring-outline-variant/50">
+            {(
+              [
+                { id: "2d", label: "2D" },
+                { id: "3d", label: "3D" },
+                { id: "official", label: "官方馆图" }
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                disabled={m.id === "3d" && !supports3D}
+                aria-pressed={mapMode === m.id}
+                onClick={() => setMapMode(m.id)}
+                className={cn(
+                  "h-7 rounded-full px-2.5 text-[11px] font-extrabold transition-colors disabled:opacity-35",
+                  mapMode === m.id ? "bg-primary text-on-primary" : "text-on-surface-variant"
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {mapMode !== "official" && (
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <LayerPill active={showBooths} onClick={() => setShowBooths((v) => !v)}>摊位</LayerPill>
+              <LayerPill active={showFacilities} onClick={() => setShowFacilities((v) => !v)}>设施</LayerPill>
+              <LayerPill active={showPaidArea} onClick={() => setShowPaidArea((v) => !v)}>付费区</LayerPill>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ———— 移动端：三档可展开底部抽屉（peek / half / full） ———— */}
+      <div
+        className={cn(
+          "safe-bottom fixed bottom-0 left-0 right-0 z-30 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-lowest/96 shadow-strong backdrop-blur-xl ring-1 ring-outline-variant/65 transition-[height] duration-250 ease-out lg:hidden",
+          sheetHeightClass
+        )}
+      >
+        <div className="shrink-0 px-3 pt-1.5 pb-2 border-b border-outline-variant/45">
+          <button
+            type="button"
+            onClick={cycleSheet}
+            aria-label={sheetSnap === "full" ? "收起面板" : "展开面板"}
+            className="mx-auto flex w-full flex-col items-center gap-1 pb-1"
+          >
+            <span className="h-1 w-10 rounded-full bg-outline-variant" aria-hidden="true" />
+            <span className="flex w-full items-center justify-between px-1 text-[11.5px] font-bold text-on-surface-variant">
+              <span className="tabular font-extrabold text-on-surface">
+                {plan.scheduled.length} 站 · {formatDistance(plan.totalDistanceM)} · {formatDuration(plan.totalWalkMin)}
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-primary">
+                {sheetSnap === "full" ? "看地图" : sheetSnap === "half" ? "全屏" : "展开"}
+                {sheetSnap === "full" ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
+              </span>
+            </span>
+          </button>
+
+          <nav aria-label="移动端主导航" className="grid grid-cols-4 gap-1 rounded-full bg-surface-container p-1">
+            {DRAWER_TABS.map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setPage(t.id);
+                    if (sheetSnap === "peek") setSheetSnap("half");
+                  }}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "state-layer inline-flex h-8 items-center justify-center gap-1 rounded-full text-[11.5px] font-extrabold transition-colors",
+                    active ? "bg-surface-lowest text-primary shadow-soft" : "text-on-surface-variant"
+                  )}
+                >
+                  <Icon className="size-3.5" aria-hidden="true" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {sheetSnap !== "peek" && (
+          <div className="@container thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-3">
+            {children}
+          </div>
+        )}
+      </div>
+
+      {/* Quick hidden add button shortcut accessible from CommandPalette; keep layout uncluttered */}
+      <button type="button" onClick={openAdd} className="sr-only">
+        添加自定义地点
+      </button>
+    </div>
+  );
+}
