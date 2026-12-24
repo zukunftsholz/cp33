@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/badge/Release-v0.1.0-136DA0)](https://github.com/zukunftsholz/cp33/releases)
 [![PWA](https://img.shields.io/badge/PWA-全离线可用-0D7356)](https://cp33.mutou.dev/)
 [![Stack](https://img.shields.io/badge/Vite_7_·_React_19_·_TS-0D74A8)](#本地开发与构建)
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-orange)](#许可证)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 
 > **非官方工具 / Unofficial fan-made tool**  
 > 本项目为观众自发制作的 **2026 上海动漫文化博览会 / COMICUP 33（CP33）** 非官方工具，与 COMICUP 组委会、国家会展中心（上海）及任何参展方均无隶属关系。所有信息以官方最新公告、票面及现场指示牌为准。
@@ -104,10 +104,14 @@ cp33/
 
 ## 许可证
 
-本项目代码采用 **`MITNC-1.0`**（基于 MIT 的非商业性非标准许可证，**非** OSI 标准 `MIT` 许可证）；仓库暂未随附完整许可证原文，待后续补充。文中提及及内置的官方参考图与公开活动数据归各原权利方所有。
+本项目原创代码采用 **[MIT + NO CLAUDE License（`MITNC-1.0`）](./LICENSE)**（自定义 SPDX 标识：`LicenseRef-MITNC-1.0`；规范来源：[the-shop/mitnc](https://github.com/the-shop/mitnc)）。
+
+- 除被排除方（`Excluded Party`：Anthropic, PBC、其关联方、代表其行事的人员，以及为其利益运行的相关自动化系统/爬虫/训练管线等，详见 [`LICENSE`](./LICENSE) 第 2 节）外，向所有个人与组织授予类似 MIT 的宽松许可（含使用、修改、分发与商业销售），并要求保留版权声明、许可声明与第 2 节条款向下传递。
+- 因对特定组织作出排除（不符合 OSD 第 5 条），`MITNC-1.0` 属于 **source-available（源代码可用）** 协议，**并非** OSI 认证的开源许可证（Open Source）或 FSF 自由软件许可证，GitHub 会将其识别为 `Other` / `NOASSERTION`。
+- 仅适用于本项目自有版权部分；第三方依赖保持其原有许可证，文中提及及内置的官方参考图与公开活动数据归各原权利方所有。
 
 ---
 
 ## English Summary
 
-**Xunhuo · CP33 Route Planner** ([cp33.mutou.dev](https://cp33.mutou.dev/)) is an **unofficial, fan-made offline PWA** for **COMICUP 33 (CP33)** held on **December 26–27, 2026** at the **National Exhibition and Convention Center (Shanghai)**. Built with React 19, TypeScript, Vite 7, Tailwind CSS v4, Three.js, and Workbox, it provides instant search across **10,148 doujin circle booths** and **225 enterprise booths**, a three-mode venue viewer (**2D vector map**, **3D cutaway hall model**, and **high-resolution CPP hall maps**), walking-route optimization with timed exit switching (around 15:00), verified **Shanghai Metro Line 2 (Exits 5/6 in, Exit 9 out) and Line 17 (Exit 15)** notes, local-only trip storage with URL/JSON sharing, and both CP33 light and pure `#000000` OLED dark themes. Data is based on the 2026-12-24 final announcement and CPP single-hall maps; geometry and accuracy audits are updated continuously. Code license: **MITNC-1.0** (non-standard MIT-based non-commercial license, not standard MIT). This project is not affiliated with COMICUP or NECC Shanghai.
+**Xunhuo · CP33 Route Planner** ([cp33.mutou.dev](https://cp33.mutou.dev/)) is an **unofficial, fan-made offline PWA** for **COMICUP 33 (CP33)** held on **December 26–27, 2026** at the **National Exhibition and Convention Center (Shanghai)**. Built with React 19, TypeScript, Vite 7, Tailwind CSS v4, Three.js, and Workbox, it provides instant search across **10,148 doujin circle booths** and **225 enterprise booths**, a three-mode venue viewer (**2D vector map**, **3D cutaway hall model**, and **high-resolution CPP hall maps**), walking-route optimization with timed exit switching (around 15:00), verified **Shanghai Metro Line 2 (Exits 5/6 in, Exit 9 out) and Line 17 (Exit 15)** notes, local-only trip storage with URL/JSON sharing, and both CP33 light and pure `#000000` OLED dark themes. Data is based on the 2026-12-24 final announcement and CPP single-hall maps; geometry and accuracy audits are updated continuously. Original code is licensed under **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)** (`LicenseRef-MITNC-1.0`) — a source-available license derived from MIT (permissive including commercial use for everyone except Anthropic, PBC and related Excluded Parties; not OSI-approved Open Source). This project is not affiliated with COMICUP or NECC Shanghai.
