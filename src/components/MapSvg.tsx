@@ -260,7 +260,7 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
             d={outline(a.polygon)}
             fill="var(--map-commercial)"
             stroke="var(--map-office-stroke)"
-            strokeDasharray="3 3"
+            strokeWidth="1.5"
           />
         ))}
         {paidVisible && (
