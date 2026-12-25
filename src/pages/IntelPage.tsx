@@ -133,6 +133,23 @@ export default function IntelPage() {
         </div>
       </section>
 
+      {/* Toy 版本能力提示 */}
+      {__IS_TOY__ && (
+        <section className="rounded-[26px] bg-surface-low p-4 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+          <div className="flex items-start gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-on-surface">
+              <Info className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-extrabold text-on-surface">Bilibili Toy 版说明</h2>
+              <p className="mt-1 text-[11.5px] font-medium leading-relaxed text-on-surface-variant">
+                当前为 Bilibili Toy 专包版本，可能无法实现循火完整特性（部分外部链接、离线 PWA 安装等功能可能受限或不可用）；功能与体验以实际为准。
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 页头 */}
       <header className="flex flex-col gap-3">
         <div className="min-w-0">
