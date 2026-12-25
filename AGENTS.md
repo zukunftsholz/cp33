@@ -38,6 +38,7 @@
 - **`toy`**：Bilibili Toy 专包常设分支，在 `main` 基础上叠加 Toy 审核合规改造（`src/lib/toyLinks.ts`、`src/components/InAppImageModal.tsx`）：
   - B 站作者主页使用 `toy.navigate({ type: "space", id: "262859" })`；
   - 本地官方参考图通过应用内弹窗预览（`openInAppImage`），不再 `target="_blank"` 打开新标签；
+  - 情报（Intel）页在作者署名卡片（「关注 @次世代木头 谢谢喵→」）下方增加一张额外说明卡片，提示 **Bilibili Toy 版可能无法实现循火完整特性**（功能差异以实际为准）；仅 Toy 构建（`__IS_TOY__`）显示；
   - 外部来源 / AllCPP / 微博等链接一律改为复制链接 + Toast 提示，**严禁保留任何 `<a target="_blank">` 或 `window.open(...)`**。
 - **远端存放约定（方案 2：`refs/builds/toy`）**：
   - 为避免 GitHub 首页持续弹出将 `toy` 合并进 `main` 的 “Compare & pull request” 提示，**禁止推送 `refs/heads/toy`**，统一推送至自定义非分支 ref `refs/builds/toy`：
