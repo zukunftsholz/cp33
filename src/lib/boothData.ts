@@ -168,8 +168,28 @@ export function loadFinalExtras(): Promise<FinalExtrasPack> {
   return extrasPromise;
 }
 
+export type ZoneKind = "zone" | "street" | "project";
+
+export const ZONE_KIND_LABEL: Readonly<Record<ZoneKind, string>> = {
+  zone: "专区",
+  street: "街道",
+  project: "企划"
+};
+
+const STANDALONE_STREETS = new Set(["lukejamie星酒街道"]);
+
+/** Classify raw zone string from circles.json into 专区 / 街道 / 特别企划. */
+export function classifyZoneKind(rawZone: string): ZoneKind {
+  const z = rawZone.trim();
+  if (/^CP33[-－—]/i.test(z) || z.includes("特别企划")) return "project";
+  if (STANDALONE_STREETS.has(z)) return "street";
+  if (z.includes("-")) return "street";
+  return "zone";
+}
+
 export interface ZoneTour {
   name: string;
+  kind: ZoneKind;
   hall: KnownHall | "TBD";
   boothCount: number;
   span: string;
@@ -225,6 +245,7 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
     const alipayCount = hRows.filter((r) => (r.f & FLAG_ALIPAY) !== 0).length;
     tours.push({
       name: b.name,
+      kind: classifyZoneKind(b.name),
       hall: b.hall,
       boothCount: hRows.length,
       span,

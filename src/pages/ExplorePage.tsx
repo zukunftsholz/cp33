@@ -24,6 +24,7 @@ import {
   FLAG_ALIPAY,
   FLAG_FIG10_ONLY,
   FLAG_STAMP,
+  ZONE_KIND_LABEL,
   allcppCircleUrl,
   buildZoneTours,
   loadCircles,
@@ -33,6 +34,7 @@ import {
   type CircleRow,
   type EnterpriseBooth,
   type EnterprisePack,
+  type ZoneKind,
   type ZoneTour
 } from "../lib/boothData";
 import { useApp } from "../state/AppContext";
@@ -63,6 +65,19 @@ const TOUR_HALL_CHIPS: Array<{ id: string; label: string }> = [
   { id: "4.1H", label: "4.1H" },
   { id: "8.1H", label: "8.1H" }
 ];
+
+const TOUR_KIND_CHIPS: Array<{ id: "all" | ZoneKind; label: string }> = [
+  { id: "all", label: "全部" },
+  { id: "zone", label: "专区" },
+  { id: "street", label: "街道" },
+  { id: "project", label: "企划" }
+];
+
+const TOUR_KIND_CLASS: Readonly<Record<ZoneKind, string>> = {
+  zone: "bg-primary-container text-on-primary-container",
+  street: "bg-secondary-container text-on-secondary-container",
+  project: "bg-tertiary-container text-on-tertiary-container"
+};
 
 const ENT_HALL_CHIPS: Array<{ id: string; label: string }> = [
   { id: "all", label: "全部" },
@@ -155,6 +170,7 @@ export default function ExplorePage() {
   const [hallFilter, setHallFilter] = useState<HallFilter>("all");
   const [zoneFilter, setZoneFilter] = useState<string | null>(null);
   const [tourHall, setTourHall] = useState<string>("all");
+  const [tourKind, setTourKind] = useState<"all" | ZoneKind>("all");
   const [onlyStamp, setOnlyStamp] = useState(false);
   const [onlyAlipay, setOnlyAlipay] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
@@ -197,7 +213,7 @@ export default function ExplorePage() {
 
   useEffect(() => {
     setVisibleCount(PAGE_STEP);
-  }, [deferredQuery, hallFilter, tourHall, onlyStamp, onlyAlipay, tab]);
+  }, [deferredQuery, hallFilter, tourHall, tourKind, onlyStamp, onlyAlipay, tab]);
 
   const tokenGroups = useMemo(() => {
     const q = deferredQuery.trim();
@@ -263,6 +279,7 @@ export default function ExplorePage() {
     for (let i = 0; i < allTours.length; i++) {
       const t = allTours[i];
       if (tourHall !== "all" && t.hall !== tourHall) continue;
+      if (tourKind !== "all" && t.kind !== tourKind) continue;
       if (tokenGroups.length > 0) {
         const hay = tourSearchKeys[i];
         if (!tokenGroups.every((grp) => grp.some((tok) => hay.includes(tok)))) continue;
@@ -270,18 +287,19 @@ export default function ExplorePage() {
       out.push(t);
     }
     return out;
-  }, [allTours, tourSearchKeys, tourHall, tokenGroups]);
+  }, [allTours, tourSearchKeys, tourHall, tourKind, tokenGroups]);
 
   // Top matching zone tour suggestion shown directly in the 社团 search view
   const topMatchingTour = useMemo(() => {
     if (!tokenGroups.length || !allTours.length) return null;
-    return (
-      allTours.find((t) => {
-        const hay = `${t.name} ${t.hall}`.toLowerCase();
-        return tokenGroups.every((grp) => grp.some((tok) => hay.includes(tok)));
-      }) ?? null
-    );
-  }, [allTours, tokenGroups]);
+    for (let i = 0; i < allTours.length; i++) {
+      const hay = tourSearchKeys[i];
+      if (tokenGroups.every((grp) => grp.some((tok) => hay.includes(tok)))) {
+        return allTours[i];
+      }
+    }
+    return null;
+  }, [allTours, tourSearchKeys, tokenGroups]);
 
   const entResults = useMemo(() => {
     if (!entPack) return [] as EnterpriseBooth[];
@@ -329,7 +347,7 @@ export default function ExplorePage() {
       v: t.v,
       gx: t.gx,
       gy: t.gy,
-      sourceLabel: "CP33 专区/街道巡礼聚合",
+      sourceLabel: `CP33 ${ZONE_KIND_LABEL[t.kind]}巡礼聚合`,
       desc: [
         `${t.boothCount} 个摊位`,
         t.span ? `排号范围 ${t.span}` : "",
@@ -560,23 +578,43 @@ export default function ExplorePage() {
         )}
 
         {tab === "tours" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {TOUR_HALL_CHIPS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={tourHall === c.id}
-                onClick={() => setTourHall(c.id)}
-                className={cn(
-                  "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
-                  tourHall === c.id
-                    ? "bg-secondary-container text-on-secondary-container"
-                    : "bg-surface-container-high text-on-surface-variant"
-                )}
-              >
-                {c.label}
-              </button>
-            ))}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {TOUR_HALL_CHIPS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={tourHall === c.id}
+                  onClick={() => setTourHall(c.id)}
+                  className={cn(
+                    "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
+                    tourHall === c.id
+                      ? "bg-secondary-container text-on-secondary-container"
+                      : "bg-surface-container-high text-on-surface-variant"
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {TOUR_KIND_CHIPS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={tourKind === c.id}
+                  onClick={() => setTourKind(c.id)}
+                  className={cn(
+                    "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
+                    tourKind === c.id
+                      ? "bg-primary text-on-primary"
+                      : "bg-surface-container-high text-on-surface-variant"
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -678,7 +716,10 @@ export default function ExplorePage() {
                 className="min-w-0 flex-1 text-left"
               >
                 <p className="flex items-center gap-1 text-[11px] font-extrabold opacity-80">
-                  <Compass className="size-3" /> 整条专区 / 街道巡礼
+                  <Compass className="size-3" />{" "}
+                  {topMatchingTour.kind === "project"
+                    ? "特别企划巡礼"
+                    : `整条${ZONE_KIND_LABEL[topMatchingTour.kind]}巡礼`}
                 </p>
                 <p className="truncate text-[13px] font-extrabold">{topMatchingTour.name}</p>
                 <p className="text-[10.5px] font-semibold opacity-80">
@@ -838,7 +879,7 @@ export default function ExplorePage() {
               icon={<Compass />}
               title="无匹配专区或街道"
               description="换个 IP / 街道名或切换展馆筛选。"
-              actions={<Button size="sm" variant="tonal" onClick={() => { setQuery(""); setTourHall("all"); }}>重置</Button>}
+              actions={<Button size="sm" variant="tonal" onClick={() => { setQuery(""); setTourHall("all"); setTourKind("all"); }}>重置</Button>}
             />
           ) : (
             <>
@@ -848,7 +889,7 @@ export default function ExplorePage() {
                   const isFocused = focusedBooth?.id === `tour-${t.name}`;
                   return (
                     <article
-                      key={t.name}
+                      key={`${t.hall}::${t.name}`}
                       style={{ contentVisibility: "auto", containIntrinsicSize: "0 82px" }}
                       className={cn(
                         "flex items-center gap-2 rounded-[18px] p-2.5 transition-colors",
@@ -877,6 +918,14 @@ export default function ExplorePage() {
                       >
                         <div className="flex flex-wrap items-center gap-1">
                           <HallChip hall={t.hall} className="!h-5 !px-1.5 !text-[10px]" />
+                          <span
+                            className={cn(
+                              "inline-flex shrink-0 items-center whitespace-nowrap rounded-[7px] px-1.5 py-0.5 text-[10px] font-extrabold",
+                              TOUR_KIND_CLASS[t.kind]
+                            )}
+                          >
+                            {ZONE_KIND_LABEL[t.kind]}
+                          </span>
                           <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[7px] bg-secondary-container px-1.5 py-0.5 text-[10.5px] font-extrabold tabular text-on-secondary-container">
                             {t.boothCount} 摊
                           </span>
