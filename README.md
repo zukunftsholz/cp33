@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="./docs/images/showcase-map-light.webp" width="100%" alt="循火 CP33 桌面端亮色 2D 全景与示例路线规划" />
+<img src="docs/images/showcase-map-light.png" width="100%" alt="循火 CP33 桌面端亮色 2D 全景与示例路线规划" />
 
 </div>
 
@@ -35,30 +35,23 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="./docs/images/showcase-map-light.webp" alt="2D 平面全景与示例路线" />
-      <br />
-      <strong>2D 全景与示例路线</strong>
-      <br />
-      <sub>四叶草 0 米层导览几何、彩色同人分区、室内外避障路线与行程时间线</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="./docs/images/showcase-3d-dark.webp" alt="OLED 暗色模式与 3D 沙盘揭盖" />
+      <img src="docs/images/showcase-3d-dark.png" alt="OLED 暗色模式与 3D 沙盘揭盖" />
       <br />
       <strong>3D 揭盖沙盘 · OLED 纯黑暗色</strong>
       <br />
       <sub>Three.js 正交沙盘一键揭盖查看内部摊位块、门洞编号与贴地路线</sub>
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
-      <img src="./docs/images/showcase-explore-zoom.webp" alt="找摊巡礼与 45° 摊位块放大" />
+      <img src="docs/images/showcase-explore-zoom.png" alt="找摊巡礼与 45° 摊位块放大" />
       <br />
       <strong>巡礼分类与 45° 摊位区块</strong>
       <br />
       <sub>支持「全部 / 专区 / 街道 / 企划」筛选，放大清晰查看同人区块与无所属分隔</sub>
     </td>
-    <td width="50%" align="center">
-      <img src="./docs/images/showcase-mobile-pair.webp" alt="移动端亮暗双色适配" />
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/images/showcase-mobile-pair.png" width="90%" alt="移动端亮暗双色适配" />
       <br />
       <strong>移动端亮 / 暗双色适配</strong>
       <br />
