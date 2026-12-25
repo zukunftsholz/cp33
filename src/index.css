@@ -2,8 +2,20 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Bilibili App Toy 容器内优先使用 SDK safeArea，不用 env(safe-area-inset-*) 自行估算 */
+html[data-toy-sdk="1"] {
+  --safe-top: var(--toy-safe-top, 0px);
+  --safe-right: var(--toy-safe-right, 0px);
+  --safe-bottom: var(--toy-safe-bottom, 0px);
+  --safe-left: var(--toy-safe-left, 0px);
+}
+
 :root {
   color-scheme: light;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --md-background: #f1f9fd;
   --md-on-background: #142636;
   --md-surface: #f1f9fd;
@@ -534,11 +546,16 @@
   }
 
   .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: var(--safe-bottom);
   }
 
   .safe-top {
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--safe-top);
+  }
+
+  .safe-x {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
   }
 
   .tabular {

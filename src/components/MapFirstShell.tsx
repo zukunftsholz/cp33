@@ -533,7 +533,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
   const channelLabel = trip.ticket === "vip" ? "VIP" : trip.coser ? "COSER" : "普票";
   const sheetHeightClass =
     sheetSnap === "peek"
-      ? "h-[calc(120px+env(safe-area-inset-bottom,0px))]"
+      ? "h-[calc(120px+var(--safe-bottom))]"
       : sheetSnap === "half"
         ? "h-[48dvh]"
         : "h-[84dvh]";
@@ -547,10 +547,10 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             activeKey={officialKey}
             onChangeKey={setOfficialKey}
             className={cn(
-              "h-full w-full rounded-none p-2 pb-[calc(132px+env(safe-area-inset-bottom,0px))] lg:pb-2 lg:pt-16",
+              "h-full w-full rounded-none p-2 pb-[calc(132px+var(--safe-bottom))] lg:pb-2 lg:pt-16",
               sheetSnap === "peek"
-                ? "pt-[calc(114px+env(safe-area-inset-top,0px))]"
-                : "pt-[calc(58px+env(safe-area-inset-top,0px))]",
+                ? "pt-[calc(114px+var(--safe-top))]"
+                : "pt-[calc(58px+var(--safe-top))]",
               isDesktop && drawerOpen && (wideDrawer ? "lg:pl-[584px]" : "lg:pl-[424px]")
             )}
           />
@@ -587,7 +587,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             insetLeft={mapInsetLeft}
             insetTop={mapInsetTop}
             insetBottom={mapInsetBottom}
-            controlsClassName="!bottom-[calc(132px+env(safe-area-inset-bottom,0px))] lg:!bottom-16 !right-2.5"
+            controlsClassName="!bottom-[calc(132px+var(--safe-bottom))] lg:!bottom-16 !right-2.5"
             selectedHall={selectedHall}
             onSelectHall={handleSelectHall}
             activeStopUid={null}
@@ -875,7 +875,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           style={{ left: isDesktop && drawerOpen ? drawerWidth + 24 : 12 }}
           className={cn(
             "pointer-events-auto fixed z-20 inline-flex items-center gap-1.5 rounded-full bg-surface-lowest/95 py-1 pl-3 pr-1.5 text-[12px] font-extrabold text-on-surface shadow-soft ring-1 ring-[#1A73E8]/45 backdrop-blur-xl",
-            isDesktop ? "bottom-[96px]" : "bottom-[calc(176px+env(safe-area-inset-bottom,0px))]"
+            isDesktop ? "bottom-[96px]" : "bottom-[calc(176px+var(--safe-bottom))]"
           )}
         >
           <span
@@ -934,7 +934,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             isDesktop
               ? "bottom-16 right-[72px]"
               : sheetSnap === "peek"
-                ? "bottom-[calc(132px+env(safe-area-inset-bottom,0px))] left-3 right-3 w-auto"
+                ? "bottom-[calc(132px+var(--safe-bottom))] left-3 right-3 w-auto"
                 : "hidden"
           )}
         >

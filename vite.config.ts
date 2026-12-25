@@ -10,6 +10,18 @@ const APP_VERSION = pkg.version;
 const BUILD_ID = `${APP_VERSION}-${processEnv?.GITHUB_SHA?.slice(0, 7) ?? Date.now().toString(36)}`;
 const BUILT_AT = new Date().toISOString();
 
+function injectToySdkPlugin(): Plugin {
+  return {
+    name: "cp33-inject-toy-sdk",
+    transformIndexHtml(html) {
+      return html.replace(
+        "</head>",
+        '    <script src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>\n  </head>'
+      );
+    }
+  };
+}
+
 function stubPwaRegisterPlugin(): Plugin {
   const virtualId = "virtual:pwa-register";
   const resolvedId = "\0" + virtualId;
@@ -52,14 +64,15 @@ export default defineConfig({
   base: "./",
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
-    __BUILD_ID__: JSON.stringify(BUILD_ID)
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __IS_TOY__: JSON.stringify(IS_TOY)
   },
   plugins: [
     react(),
     tailwindcss(),
     emitVersionManifestPlugin(),
     ...(IS_TOY
-      ? [stubPwaRegisterPlugin()]
+      ? [injectToySdkPlugin(), stubPwaRegisterPlugin()]
       : [
           VitePWA({
       registerType: "autoUpdate",

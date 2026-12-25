@@ -212,7 +212,7 @@ export function Snackbar({ toast, onDismiss }: { toast: ToastData | null; onDism
   if (typeof document === "undefined") return null;
   const Icon = toast?.tone === "success" ? Check : toast?.tone === "danger" ? CircleAlert : Info;
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(12px+env(safe-area-inset-top,0px))] z-[110] flex justify-center px-3 lg:bottom-7 lg:top-auto lg:px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(12px+var(--safe-top))] z-[110] flex justify-center px-3 lg:bottom-7 lg:top-auto lg:px-4">
       <AnimatePresence>
         {toast && (
           <motion.div

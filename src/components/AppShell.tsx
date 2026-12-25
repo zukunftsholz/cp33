@@ -310,7 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="lg:pl-[264px]">
         <main
           id="main-content"
-          className="mx-auto w-full max-w-[1500px] px-4 pb-[calc(112px+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-16 lg:pt-8"
+          className="mx-auto w-full max-w-[1500px] px-4 pb-[calc(112px+var(--safe-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-16 lg:pt-8"
         >
           {children}
         </main>
@@ -322,7 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={openAdd}
           aria-label="添加自定义地点"
-          className="no-print state-layer m3e-shape-morph m3e-morph-lg fixed bottom-[calc(86px+env(safe-area-inset-bottom))] right-4 z-50 inline-flex h-14 items-center justify-center gap-2 rounded-[16px] bg-primary px-4 text-on-primary shadow-[0_14px_28px_-10px_color-mix(in_oklab,var(--md-primary)_62%,transparent)] active:scale-[0.95] lg:hidden"
+          className="no-print state-layer m3e-shape-morph m3e-morph-lg fixed bottom-[calc(86px+var(--safe-bottom))] right-4 z-50 inline-flex h-14 items-center justify-center gap-2 rounded-[16px] bg-primary px-4 text-on-primary shadow-[0_14px_28px_-10px_color-mix(in_oklab,var(--md-primary)_62%,transparent)] active:scale-[0.95] lg:hidden"
         >
           <Plus className="size-6" aria-hidden="true" />
           <span className="text-[13.5px] font-extrabold">添加</span>

@@ -315,7 +315,7 @@ export function CampusMap2D({
         style={{ left: insetLeft > 0 ? insetLeft + 12 : 12 }}
         className={cn(
           "pointer-events-none absolute flex items-end gap-2 rounded-xl bg-surface-lowest/90 px-3 py-2 text-[12px] font-bold tabular shadow-soft",
-          insetLeft > 0 ? "bottom-12" : "bottom-[calc(132px+env(safe-area-inset-bottom,0px))] lg:bottom-3"
+          insetLeft > 0 ? "bottom-12" : "bottom-[calc(132px+var(--safe-bottom))] lg:bottom-3"
         )}
       >
         <span

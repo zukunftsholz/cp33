@@ -5,8 +5,10 @@ import "@fontsource-variable/outfit";
 import "@fontsource-variable/noto-sans-sc";
 import "./index.css";
 import App from "./App";
+import { initToySafeArea } from "./lib/toySafeArea";
 
 registerSW({ immediate: true });
+initToySafeArea();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
