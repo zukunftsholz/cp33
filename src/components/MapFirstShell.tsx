@@ -809,7 +809,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   <span className="font-display text-[10px] font-extrabold uppercase tracking-[0.14em] text-primary">CP33</span>
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] font-semibold text-on-surface-variant">
-                  终宣 {EVENT.lastVerified} · 10,148 摊 · 225 企业
+                  核验 {EVENT.lastVerified} · 10,148 摊 · 225 企业
                 </span>
               </span>
             </button>

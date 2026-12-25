@@ -82,7 +82,7 @@ export function FinalIntelSection() {
         </div>
       </section>
 
-      {/* 2. 四套集章 / 打卡 */}
+      {/* 2. 集章 / 打卡（4 套常规 + 3 大专区） */}
       <section className="rounded-[28px] bg-surface-low p-4 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)] @min-[480px]:p-5">
         <h2 className="flex items-center gap-2 font-display text-[18px] font-extrabold tracking-[-0.02em] text-on-surface">
           <Stamp className="size-4.5 text-primary" aria-hidden="true" />
