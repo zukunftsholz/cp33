@@ -31,3 +31,12 @@
    - Toy 构建会自动用空桩替换 `virtual:pwa-register`，不生成 `sw.js` / `workbox-*.js` / `manifest.webmanifest`。
    - 打包上传 Toy 的 `.zip` 时需剔除 Pages 专属文件（`CNAME`、`.nojekyll`、`robots.txt`、`sitemap.xml`），确保 `index.html` 位于压缩包根目录、总包体 ≤ 50 MB，且压缩包内路径使用 **POSIX 正斜杠 `/`**（避免 PowerShell `Compress-Archive` 写入反斜杠导致解压失败）。
    - Toy 平台审核禁止跳转到外部网站（`<a target="_blank">` 外链、`window.open` 等会被拦截）；涉及 B站站内跳转时应优先使用 `toy.navigate(...)`。
+
+## 常设分支约定
+
+- **`main`**：GitHub Pages / PWA 主分支，保留完整外链与自动部署（push 即触发 Pages）。
+- **`toy`**：Bilibili Toy 专包常设分支，在 `main` 基础上叠加 Toy 审核合规改造（`src/lib/toyLinks.ts`、`src/components/InAppImageModal.tsx`）：
+  - B 站作者主页使用 `toy.navigate({ type: "space", id: "262859" })`；
+  - 本地官方参考图通过应用内弹窗预览（`openInAppImage`），不再 `target="_blank"` 打开新标签；
+  - 外部来源 / AllCPP / 微博等链接一律改为复制链接 + Toast 提示，**严禁保留任何 `<a target="_blank">` 或 `window.open(...)`**。
+  - 日常同步：`main` 更新后通过 `git checkout toy && git merge main` 合并，再用 `BUILD_TARGET=toy` 构建并打包上传。

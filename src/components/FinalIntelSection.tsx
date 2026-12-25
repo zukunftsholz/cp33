@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bus, CalendarClock, ExternalLink, Stamp } from "lucide-react";
 import { assetUrl } from "../lib/assetUrl";
+import { openInAppImage } from "../lib/toyLinks";
 import { loadFinalExtras, type FinalExtrasPack } from "../lib/boothData";
 import { Badge, SegmentedControl } from "./ui";
 
@@ -98,14 +99,13 @@ export function FinalIntelSection() {
             </h2>
             <p className="mt-0.5 text-[11.5px] text-on-surface-variant">P2 15:00 起 · 北广场 16:00 起 · 约 15 分/班</p>
           </div>
-          <a
-            href={assetUrl("reference/cp33-shuttle.webp")}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => openInAppImage(assetUrl("reference/cp33-shuttle.webp"), "散场接驳专线")}
             className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-container-high px-3 text-[11.5px] font-bold text-primary"
           >
             原图 <ExternalLink className="size-3" />
-          </a>
+          </button>
         </div>
         <div className="mt-3 grid gap-2 @min-[480px]:grid-cols-2">
           {data.shuttles.map((rt) => (

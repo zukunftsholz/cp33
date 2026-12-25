@@ -36,6 +36,7 @@ import {
 } from "../data/event"
 import { useApp } from "../state/AppContext";
 import { assetUrl } from "../lib/assetUrl";
+import { AUTHOR_BILIBILI_UID, openBilibiliSpace, openInAppImage, openSourceUrl } from "../lib/toyLinks";
 import { LOCAL_APP_VERSION, readAutoRefresh, refreshLocalData, writeAutoRefresh } from "../lib/cacheSync";
 import { Button, Switch, cn } from "../components/ui";
 import { FinalIntelSection } from "../components/FinalIntelSection";
@@ -120,16 +121,15 @@ export default function IntelPage() {
               </p>
             </div>
           </div>
-          <a
-            href="https://b.mutou.dev"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => void openBilibiliSpace(AUTHOR_BILIBILI_UID, showToast)}
             aria-label="前往 Bilibili 关注作者"
             className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FB7299] px-4 text-[12.5px] font-extrabold text-white shadow-soft active:scale-[0.96] hover:opacity-92"
           >
             关注 B 站
             <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-          </a>
+          </button>
         </div>
       </section>
 
@@ -178,15 +178,14 @@ export default function IntelPage() {
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-current/10 pt-2.5">
                   <span className="truncate text-[11px] font-semibold opacity-70">{n.sourceLabel}</span>
-                  <a
-                    href={assetUrl(n.sourceUrl)}
-                    target="_blank"
-                    rel="noreferrer noopener"
+                  <button
+                    type="button"
+                    onClick={() => openSourceUrl(assetUrl(n.sourceUrl), showToast, n.sourceLabel)}
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/10 px-2.5 py-1.5 text-[11px] font-extrabold underline-offset-2 hover:underline"
                   >
-                    查看原文
+                    查看来源
                     <ExternalLink className="size-3" aria-hidden="true" />
-                  </a>
+                  </button>
                 </div>
               </article>
             );
@@ -408,12 +407,11 @@ export default function IntelPage() {
                   { label: "餐饮与设施", src: "reference/cp33-facilities-food.webp" }
                 ] as const
               ).map((img) => (
-                <a
+                <button
                   key={img.src}
-                  href={assetUrl(img.src)}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="group relative overflow-hidden rounded-[14px] bg-surface-container ring-1 ring-outline-variant/60"
+                  type="button"
+                  onClick={() => openInAppImage(assetUrl(img.src), img.label)}
+                  className="group relative overflow-hidden rounded-[14px] bg-surface-container text-left ring-1 ring-outline-variant/60"
                 >
                   <img
                     src={assetUrl(img.src)}
@@ -425,7 +423,7 @@ export default function IntelPage() {
                     <span>{img.label}</span>
                     <ExternalLink className="size-3 shrink-0 opacity-90" aria-hidden="true" />
                   </span>
-                </a>
+                </button>
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -445,18 +443,17 @@ export default function IntelPage() {
             <ul className="mt-3 space-y-2">
               {SOURCES.map((s) => (
                 <li key={s.id}>
-                  <a
-                    href={assetUrl(s.url)}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="flex items-start justify-between gap-2 text-[12.5px] font-bold leading-snug text-on-surface hover:text-primary"
+                  <button
+                    type="button"
+                    onClick={() => openSourceUrl(assetUrl(s.url), showToast, s.label)}
+                    className="flex w-full items-start justify-between gap-2 text-left text-[12.5px] font-bold leading-snug text-on-surface hover:text-primary"
                   >
                     <span>
                       {s.label}
                       <span className="font-medium text-on-surface-variant"> · {s.publisher} · {s.date}</span>
                     </span>
                     <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { ExternalLink, Minus, Plus, RotateCcw } from "lucide-react";
 import { OFFICIAL_HALL_IMAGES } from "../lib/boothData";
+import { openInAppImage } from "../lib/toyLinks";
 import { IconButton, cn } from "./ui";
 
 const HALL_TABS = ["all", "1.1H", "2.1H", "3H", "4.1H", "5.1H", "6.1H", "8.1H"] as const;
@@ -107,14 +108,13 @@ export function OfficialMapViewer({
             </button>
           );
         })}
-        <a
-          href={meta.src}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => openInAppImage(meta.src, meta.label)}
           className="ml-auto inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-3 text-[12px] font-bold text-primary hover:bg-primary-container/60"
         >
           原图 <ExternalLink className="size-3.5" aria-hidden="true" />
-        </a>
+        </button>
       </div>
 
       <p className="px-1.5 text-[11px] font-medium text-on-surface-variant">

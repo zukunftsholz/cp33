@@ -2,13 +2,14 @@ import { Check, ExternalLink, MapPin, Plus, Route } from "lucide-react";
 import { POI_BY_ID } from "../data/pois";
 import { HALLS } from "../data/map";
 import { assetUrl } from "../lib/assetUrl";
+import { openSourceUrl } from "../lib/toyLinks";
 import { useApp } from "../state/AppContext";
 import { Badge, Button, cn } from "./ui";
 import { Sheet } from "./Overlay";
 import { CATEGORY_META, HallChip, VerifiedBadge, VERIFIED_META } from "./meta";
 
 export function PoiDetailSheet() {
-  const { poiDetailId, closePoiDetail, isPoiInTrip, getStopByPoi, addPoi, openEditStop, plan } = useApp();
+  const { poiDetailId, closePoiDetail, isPoiInTrip, getStopByPoi, addPoi, openEditStop, plan, showToast } = useApp();
   const poi = poiDetailId ? POI_BY_ID[poiDetailId] : undefined;
   if (!poi) {
     return <Sheet open={false} onClose={closePoiDetail} title="地点详情" children={null} />;
@@ -132,16 +133,15 @@ export function PoiDetailSheet() {
         <div className="space-y-1.5 rounded-[20px] bg-surface-container-low px-4 py-3 text-[12px] leading-relaxed text-on-surface-variant shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
           <p className="font-semibold text-on-surface">{verMeta.label}</p>
           <p>{verMeta.description}</p>
-          <a
-            href={assetUrl(poi.sourceUrl)}
-            target="_blank"
-            rel="noreferrer noopener"
+          <button
+            type="button"
+            onClick={() => openSourceUrl(assetUrl(poi.sourceUrl), showToast, poi.sourceLabel)}
             className="mt-1 inline-flex items-center gap-1.5 font-bold text-primary underline-offset-2 hover:underline"
           >
             来源：{poi.sourceLabel}
             {poi.sourceDate ? `（${poi.sourceDate}）` : ""}
             <ExternalLink className="size-3.5" aria-hidden="true" />
-          </a>
+          </button>
         </div>
       </div>
     </Sheet>

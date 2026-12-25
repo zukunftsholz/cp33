@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CATALOG } from "../data/pois";
 import { assetUrl } from "../lib/assetUrl";
+import { copyExternalLink, openInAppImage } from "../lib/toyLinks";
 import {
   ALLCPP_WISHLIST_URL,
   FLAG_ALIPAY,
@@ -726,15 +727,14 @@ export default function ExplorePage() {
           <div className="flex items-center justify-between gap-2 px-0.5 text-[12px] font-bold text-on-surface-variant">
             <span>命中 <strong className="tabular text-on-surface">{circleResults.length.toLocaleString()}</strong> 摊</span>
             <div className="flex items-center gap-2.5">
-              <a
-                href={ALLCPP_WISHLIST_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="打开无差别同人站心愿单"
+              <button
+                type="button"
+                onClick={() => void copyExternalLink(ALLCPP_WISHLIST_URL, showToast, "AllCPP 心愿单")}
+                aria-label="复制无差别同人站心愿单链接"
                 className="inline-flex min-h-8 items-center gap-1 text-primary hover:underline"
               >
                 <Heart className="size-3.5" aria-hidden="true" /> 心愿单
-              </a>
+              </button>
               <button type="button" onClick={openAdd} className="inline-flex min-h-8 items-center gap-0.5 text-primary hover:underline">
                 <Plus className="size-3.5" /> 手动加摊
               </button>
@@ -798,18 +798,27 @@ export default function ExplorePage() {
                           <HallChip hall={hall} className="!h-5 !px-1.5 !text-[10px]" />
                           {(flags & FLAG_STAMP) !== 0 && <span className="text-[10px] font-extrabold text-primary">★</span>}
                           {(flags & FLAG_ALIPAY) !== 0 && <span className="text-[10px] font-extrabold text-secondary">支</span>}
-                          <a
-                            href={cppUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label={`在无差别同人站查看 ${name}`}
-                            title={typeof cid === "number" ? "前往无差别同人站社团页" : "在无差别同人站搜索该社团"}
-                            className="inline-flex h-5 items-center gap-0.5 rounded-[7px] bg-surface-container-high px-1.5 text-[10px] font-extrabold text-primary hover:bg-primary-container"
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void copyExternalLink(cppUrl, showToast, name);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                void copyExternalLink(cppUrl, showToast, name);
+                              }
+                            }}
+                            aria-label={`复制 ${name} 的无差别同人站链接`}
+                            title="复制无差别同人站社团链接"
+                            className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded-[7px] bg-surface-container-high px-1.5 text-[10px] font-extrabold text-primary hover:bg-primary-container"
                           >
                             CPP
                             <ExternalLink className="size-2.5 shrink-0" aria-hidden="true" />
-                          </a>
+                          </span>
                         </div>
                         <p className="mt-1 truncate text-[13px] font-extrabold text-on-surface">{name}</p>
                         {zone && <p className="truncate text-[10.5px] font-medium text-on-surface-variant">{zone}</p>}
@@ -1112,15 +1121,14 @@ export default function ExplorePage() {
               </article>
             );
           })}
-          <a
-            href={assetUrl("reference/cp33-zones-streets-summary.webp")}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between rounded-[16px] bg-surface-container px-3 py-2 text-[11.5px] font-bold text-primary"
+          <button
+            type="button"
+            onClick={() => openInAppImage(assetUrl("reference/cp33-zones-streets-summary.webp"), "专区街道汇总原图")}
+            className="flex w-full items-center justify-between rounded-[16px] bg-surface-container px-3 py-2 text-[11.5px] font-bold text-primary"
           >
             <span>专区街道汇总原图</span>
             <ExternalLink className="size-3.5" />
-          </a>
+          </button>
         </div>
       )}
     </div>

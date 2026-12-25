@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, Clock3, Compass, ExternalLink, Flame, MapPin, Trash2, Wallet } from "lucide-react";
 import { HALLS, HALL_BLOCK_OPTIONS, HALL_ORDER, resolveBlockAnchor } from "../data/map";
 import { assetUrl } from "../lib/assetUrl";
+import { openSourceUrl } from "../lib/toyLinks";
 import {
   BUDGET_META,
   MAX_DWELL_MIN,
@@ -216,15 +217,14 @@ export function EditStopSheet() {
         }}
       >
         {stop.sourceUrl && (
-          <a
-            href={assetUrl(stop.sourceUrl)}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="flex items-center gap-2 rounded-[18px] bg-surface-container-low px-3.5 py-2.5 text-[12px] font-semibold text-on-surface-variant shadow-[inset_0_0_0_1px_var(--md-outline-variant)] transition-colors hover:bg-surface-container"
+          <button
+            type="button"
+            onClick={() => openSourceUrl(assetUrl(stop.sourceUrl!), showToast, stop.sourceLabel || "来源")}
+            className="flex w-full items-center gap-2 rounded-[18px] bg-surface-container-low px-3.5 py-2.5 text-left text-[12px] font-semibold text-on-surface-variant shadow-[inset_0_0_0_1px_var(--md-outline-variant)] transition-colors hover:bg-surface-container"
           >
             <ExternalLink className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate">来源：{stop.sourceLabel || "查看原文"}</span>
-          </a>
+            <span className="truncate">来源：{stop.sourceLabel || "查看来源"}</span>
+          </button>
         )}
 
         {error && (

@@ -31,6 +31,7 @@ import {
 import { EVENT } from "../data/event";
 import { HALLS } from "../data/map";
 import { ALLCPP_WISHLIST_URL, OFFICIAL_HALL_IMAGES, normalizePrimaryZone } from "../lib/boothData";
+import { copyExternalLink } from "../lib/toyLinks";
 import { LOCAL_BUILD_ID, fetchRemoteVersion, readAutoRefresh, refreshLocalData } from "../lib/cacheSync";
 import {
   INITIAL_USER_GEO,
@@ -621,16 +622,15 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             ]}
           />
           <span className="mx-0.5 h-5 w-px bg-outline-variant/70" aria-hidden="true" />
-          <a
-            href={ALLCPP_WISHLIST_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="打开无差别同人站心愿单"
-            title="AllCPP 心愿单"
+          <button
+            type="button"
+            onClick={() => void copyExternalLink(ALLCPP_WISHLIST_URL, showToast, "AllCPP 心愿单")}
+            aria-label="复制无差别同人站心愿单链接"
+            title="复制 AllCPP 心愿单链接"
             className="state-layer m3e-shape-morph m3e-morph-sm inline-flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-primary active:scale-[0.92]"
           >
             <Heart className="size-4" aria-hidden="true" />
-          </a>
+          </button>
           <IconButton
             size="sm"
             variant="ghost"
@@ -952,17 +952,16 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                     {focusedBooth.stampCond && <Badge tone="ember">★ 集章</Badge>}
                     {focusedBooth.alipay && <Badge tone="indigo">碰一下</Badge>}
                     {focusedBooth.allcppUrl && (
-                      <a
-                        href={focusedBooth.allcppUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`在无差别同人站查看 ${focusedBooth.name}`}
-                        title={focusedBooth.allcppId ? "前往无差别同人站社团页" : "在无差别同人站搜索该社团"}
+                      <button
+                        type="button"
+                        onClick={() => void copyExternalLink(focusedBooth.allcppUrl!, showToast, focusedBooth.name)}
+                        aria-label={`复制 ${focusedBooth.name} 的无差别同人站链接`}
+                        title="复制无差别同人站社团链接"
                         className="inline-flex h-6 items-center gap-1 rounded-[8px] bg-surface-container-high px-2 text-[11px] font-extrabold text-primary hover:bg-primary-container"
                       >
                         CPP
                         <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                      </a>
+                      </button>
                     )}
                   </div>
                   <p className="mt-1.5 text-[14.5px] font-extrabold leading-snug text-on-surface">
@@ -1152,16 +1151,15 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   <Crosshair className={cn("size-3.5 shrink-0", userGeo.status === "locating" && "animate-pulse")} aria-hidden="true" />
                   定位
                 </button>
-                <a
-                  href={ALLCPP_WISHLIST_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="打开无差别同人站心愿单"
+                <button
+                  type="button"
+                  onClick={() => void copyExternalLink(ALLCPP_WISHLIST_URL, showToast, "AllCPP 心愿单")}
+                  aria-label="复制无差别同人站心愿单链接"
                   className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-lowest/90 px-2.5 text-[12px] font-bold text-primary after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:bg-primary-container/60 lg:after:hidden"
                 >
                   <Heart className="size-3.5 shrink-0" aria-hidden="true" />
                   心愿单
-                </a>
+                </button>
               </div>
             </div>
           )}

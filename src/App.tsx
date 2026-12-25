@@ -8,6 +8,7 @@ import { EditStopSheet } from "./components/EditStopSheet";
 import { PoiDetailSheet } from "./components/PoiDetailSheet";
 import { ShareSheet } from "./components/ShareSheet";
 import { CommandPalette } from "./components/CommandPalette";
+import { InAppImageModal } from "./components/InAppImageModal";
 import { Snackbar } from "./components/Overlay";
 
 const PlanPage = lazy(() => import("./pages/PlanPage"));
@@ -41,6 +42,7 @@ function RoutedApp() {
       <PoiDetailSheet />
       <ShareSheet />
       <CommandPalette />
+      <InAppImageModal />
       <Snackbar toast={toast} onDismiss={dismissToast} />
     </MapFirstShell>
   );
