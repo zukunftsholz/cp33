@@ -30,7 +30,7 @@ html[data-toy-sdk="1"] {
   --md-on-surface-variant: #3a556a;
   --md-outline: #6687a0;
   --md-outline-variant: #b9d6e7;
-  --md-primary: #0d74a8;
+  --md-primary: #0a6494;
   --md-on-primary: #ffffff;
   --md-primary-container: #cdeeff;
   --md-on-primary-container: #042e47;
@@ -718,7 +718,7 @@ html[data-toy-sdk="1"] {
   }
 
   .m3-input::placeholder {
-    color: color-mix(in oklab, var(--md-on-surface-variant) 70%, transparent);
+    color: color-mix(in oklab, var(--md-on-surface-variant) 90%, transparent);
   }
 
   .m3-input:hover {

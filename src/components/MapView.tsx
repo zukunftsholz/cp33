@@ -314,13 +314,13 @@ export function CampusMap2D({
       <div
         style={{ left: insetLeft > 0 ? insetLeft + 12 : 12 }}
         className={cn(
-          "pointer-events-none absolute flex items-end gap-2 rounded-xl bg-surface-lowest/90 px-3 py-2 text-[12px] font-bold tabular shadow-soft",
+          "pointer-events-none absolute flex items-end gap-2 whitespace-nowrap rounded-xl bg-surface-lowest/90 px-3 py-2 text-[12px] font-bold tabular shadow-soft",
           insetLeft > 0 ? "bottom-12" : "bottom-[calc(132px+var(--safe-bottom))] lg:bottom-3"
         )}
       >
         <span
-          className="border-x border-b border-current text-center"
-          style={{ width: (distance * unit * view.zoom) / MAP_METERS_PER_UNIT }}
+          className="whitespace-nowrap border-x border-b border-current px-1 text-center"
+          style={{ minWidth: (distance * unit * view.zoom) / MAP_METERS_PER_UNIT }}
         >
           约 {distance} m
         </span>

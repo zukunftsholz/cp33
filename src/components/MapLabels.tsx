@@ -501,7 +501,7 @@ export function MapLabels({
           data-portal={portalId || undefined}
           role={action ? "button" : undefined}
           aria-label={title ?? text}
-          tabIndex={action ? 0 : undefined}
+          tabIndex={action ? -1 : undefined}
           onClick={action}
           onKeyDown={
             action

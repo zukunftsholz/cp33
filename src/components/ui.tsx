@@ -365,9 +365,8 @@ export function ButtonGroup<T extends string>({
       onPointerLeave={() => setPressedIdx(null)}
       onPointerCancel={() => setPressedIdx(null)}
       className={cn(
-        "inline-flex items-center",
+        fullWidth ? "flex w-full items-center" : "inline-flex items-center",
         variant === "connected" ? "gap-[2px]" : "gap-2",
-        fullWidth && "flex w-full",
         disabled && "pointer-events-none opacity-45",
         className
       )}
@@ -682,7 +681,7 @@ export function Chip({
       type={type}
       aria-pressed={selected}
       className={cn(
-        "state-layer m3e-shape-morph inline-flex h-10 shrink-0 select-none items-center justify-center gap-1.5 px-3.5 text-[13px] font-semibold active:scale-[0.96] active:rounded-[8px]",
+        "state-layer m3e-shape-morph inline-flex h-10 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold active:scale-[0.96] active:rounded-[8px]",
         selected
           ? cn(CHIP_SELECTED[tone], "rounded-[20px] shadow-[0_6px_16px_-10px_rgb(0_0_0/0.38)]")
           : "rounded-[12px] bg-surface-container-low text-on-surface-variant shadow-[inset_0_0_0_1px_var(--md-outline-variant)] hover:bg-surface-container-high hover:text-on-surface",
@@ -794,8 +793,8 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
       className={cn(
-        "inline-flex w-max items-center gap-[2px] rounded-full bg-surface-container-high p-1",
-        fullWidth && "flex w-full",
+        "items-center gap-[2px] rounded-full bg-surface-container-high p-1",
+        fullWidth ? "flex w-full" : "inline-flex w-max",
         disabled && "pointer-events-none opacity-45",
         className
       )}

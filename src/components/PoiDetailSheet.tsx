@@ -107,7 +107,7 @@ export function PoiDetailSheet() {
         {poi.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {poi.tags.map((t) => (
-              <span key={t} className="inline-flex h-7 items-center rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
+              <span key={t} className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
                 #{t}
               </span>
             ))}

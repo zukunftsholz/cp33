@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { ExternalLink, Minus, Plus, RotateCcw } from "lucide-react";
+import { ExternalLink, ImageOff, Minus, Plus, RotateCcw } from "lucide-react";
 import { OFFICIAL_HALL_IMAGES } from "../lib/boothData";
 import { openInAppImage } from "../lib/toyLinks";
-import { IconButton, cn } from "./ui";
+import { Button, IconButton, cn } from "./ui";
 
 const HALL_TABS = ["all", "1.1H", "2.1H", "3H", "4.1H", "5.1H", "6.1H", "8.1H"] as const;
 export type OfficialMapKey = (typeof HALL_TABS)[number];
@@ -10,16 +10,20 @@ export type OfficialMapKey = (typeof HALL_TABS)[number];
 export function OfficialMapViewer({
   activeKey,
   onChangeKey,
+  onSwitchTo2D,
   className
 }: {
   activeKey: OfficialMapKey;
   onChangeKey: (key: OfficialMapKey) => void;
+  onSwitchTo2D?: () => void;
   className?: string;
 }) {
   const meta = OFFICIAL_HALL_IMAGES[activeKey] ?? OFFICIAL_HALL_IMAGES.all;
   const wrapRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [imgError, setImgError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   const drag = useRef<{ id: number; startX: number; startY: number; ox: number; oy: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchStart = useRef<{ dist: number; zoom: number } | null>(null);
@@ -27,6 +31,7 @@ export function OfficialMapViewer({
   useEffect(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    setImgError(false);
   }, [activeKey]);
 
   useEffect(() => {
@@ -129,16 +134,48 @@ export function OfficialMapViewer({
         onPointerCancel={onPointerUp}
         className="relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden rounded-[18px] bg-white cursor-grab active:cursor-grabbing"
       >
-        <img
-          src={meta.src}
-          alt={`CP33 官方终宣馆图：${meta.label}`}
-          draggable={false}
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-            transformOrigin: "center center"
-          }}
-          className="max-h-full max-w-full select-none object-contain transition-transform duration-75"
-        />
+        {imgError ? (
+          <div className="flex max-w-xs flex-col items-center justify-center gap-3 px-6 text-center text-[#142636]">
+            <span className="grid size-12 place-items-center rounded-2xl bg-[#dff0f8] text-[#0a6494]">
+              <ImageOff className="size-6" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[14px] font-extrabold">该馆高清官图尚未缓存</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-[#3a556a]">联网后可查看原图，或先切回 2D 矢量图继续找摊。</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                size="sm"
+                variant="tonal"
+                onClick={() => {
+                  setImgError(false);
+                  setRetryTick((t) => t + 1);
+                }}
+              >
+                重试
+              </Button>
+              {onSwitchTo2D && (
+                <Button size="sm" variant="filled" onClick={onSwitchTo2D}>
+                  切回 2D 矢量图
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <img
+            key={`${activeKey}-${retryTick}`}
+            src={retryTick > 0 ? `${meta.src}${meta.src.includes("?") ? "&" : "?"}r=${retryTick}` : meta.src}
+            alt={`CP33 官方终宣馆图：${meta.label}`}
+            draggable={false}
+            onError={() => setImgError(true)}
+            onLoad={() => setImgError(false)}
+            style={{
+              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+              transformOrigin: "center center"
+            }}
+            className="max-h-full max-w-full select-none object-contain transition-transform duration-75"
+          />
+        )}
         <div
           role="group"
           aria-label="馆图缩放控制"

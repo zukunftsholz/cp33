@@ -54,6 +54,15 @@ function sanitizeBudget(b: unknown): Stop["budget"] {
   return { category, amount, bought: obj.bought === true };
 }
 
+function sanitizeSourceUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const s = raw.trim().slice(0, 500);
+  if (!s) return undefined;
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^\/?reference\//i.test(s)) return s;
+  return undefined;
+}
+
 export function sanitizeStop(raw: unknown): Stop | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -93,7 +102,7 @@ export function sanitizeStop(raw: unknown): Stop | null {
     gx,
     gy,
     desc: typeof r.desc === "string" ? r.desc.slice(0, 1200) : poi?.desc,
-    sourceUrl: typeof r.sourceUrl === "string" ? r.sourceUrl.slice(0, 500) : poi?.sourceUrl,
+    sourceUrl: sanitizeSourceUrl(r.sourceUrl) ?? poi?.sourceUrl,
     sourceLabel: typeof r.sourceLabel === "string" ? r.sourceLabel.slice(0, 120) : poi?.sourceLabel,
     verified,
     priority,

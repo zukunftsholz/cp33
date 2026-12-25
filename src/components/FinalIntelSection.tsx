@@ -7,18 +7,35 @@ import { Badge, SegmentedControl } from "./ui";
 
 export function FinalIntelSection() {
   const [data, setData] = useState<FinalExtrasPack | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [day, setDay] = useState<"day1" | "day2">("day1");
 
   useEffect(() => {
     let alive = true;
+    setLoadErr(null);
     loadFinalExtras()
       .then((d) => alive && setData(d))
-      .catch(() => {});
+      .catch((e: Error) => alive && setLoadErr(e.message || "终宣扩展情报加载失败"));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [retryTick]);
 
+  if (loadErr) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-[20px] bg-error-container px-4 py-3 text-[12.5px] font-bold text-on-error-container">
+        <span className="min-w-0 truncate">加载失败：{loadErr}</span>
+        <button
+          type="button"
+          onClick={() => setRetryTick((t) => t + 1)}
+          className="state-layer shrink-0 whitespace-nowrap rounded-full bg-surface-lowest px-3 py-1 text-[12px] font-extrabold text-on-surface"
+        >
+          重试
+        </button>
+      </div>
+    );
+  }
   if (!data) return null;
 
   const slots = data.schedule[day];
@@ -51,7 +68,7 @@ export function FinalIntelSection() {
               key={`${day}-${i}-${s.time}`}
               className="flex items-start gap-3 rounded-[18px] bg-surface-container-low px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]"
             >
-              <span className="shrink-0 rounded-[10px] bg-primary-container px-2 py-1 font-display text-[11.5px] font-extrabold tabular text-on-primary-container">
+              <span className="shrink-0 whitespace-nowrap rounded-[10px] bg-primary-container px-2 py-1 font-display text-[11.5px] font-extrabold tabular text-on-primary-container">
                 {s.time}
               </span>
               <div className="min-w-0">
@@ -102,7 +119,7 @@ export function FinalIntelSection() {
           <button
             type="button"
             onClick={() => openInAppImage(assetUrl("reference/cp33-shuttle.webp"), "散场接驳专线")}
-            className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-container-high px-3 text-[11.5px] font-bold text-primary"
+            className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-3 text-[11.5px] font-bold text-primary"
           >
             原图 <ExternalLink className="size-3" />
           </button>

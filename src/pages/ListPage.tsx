@@ -139,10 +139,10 @@ function CheckRow({
               {label}
             </span>
             {critical && !checked && (
-              <span className="rounded-full bg-primary-container px-2 py-0.5 text-[9.5px] font-extrabold leading-none text-on-primary-container">必带</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-primary-container px-2 py-0.5 text-[9.5px] font-extrabold leading-none text-on-primary-container">必带</span>
             )}
             {tag && tag !== "最关键" && (
-              <span className="rounded-full bg-tertiary-container px-2 py-0.5 text-[9.5px] font-extrabold leading-none text-on-tertiary-container">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-tertiary-container px-2 py-0.5 text-[9.5px] font-extrabold leading-none text-on-tertiary-container">
                 {tag}
               </span>
             )}
@@ -221,14 +221,14 @@ function BudgetRow({
         </span>
       </button>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="font-display text-[15px] font-extrabold tabular text-on-surface">¥{b.amount}</span>
+        <span className="whitespace-nowrap font-display text-[15px] font-extrabold tabular text-on-surface">¥{b.amount}</span>
         <button
           type="button"
           onClick={onTogglePaid}
           aria-pressed={b.bought}
           aria-label={`${stop.name}：标记为${b.bought ? "待付" : "已付"}`}
           className={cn(
-            "state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[10.5px] font-extrabold transition-colors",
+            "state-layer inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[10.5px] font-extrabold transition-colors",
             b.bought ? "bg-success-container text-on-success-container" : "bg-surface-container-high text-on-surface-variant"
           )}
         >
@@ -358,12 +358,12 @@ export default function ListPage() {
         {/* 完成度 */}
         <div className="flex items-center gap-4 rounded-[28px] bg-surface-low p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
           <ProgressRing value={readiness} size={84} stroke={9} tone={readiness === 100 ? "success" : "primary"} label={`行前准备完成度 ${readiness}%`}>
-            <span className="font-display text-[21px] font-extrabold leading-none tabular text-on-surface">{readiness}%</span>
-            <span className="mt-1 text-[9.5px] font-bold text-on-surface-variant">已准备</span>
+            <span className="whitespace-nowrap font-display text-[21px] font-extrabold leading-none tabular text-on-surface">{readiness}%</span>
+            <span className="mt-1 whitespace-nowrap text-[9.5px] font-bold text-on-surface-variant">已准备</span>
           </ProgressRing>
           <div className="min-w-0">
-            <p className="text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">行前完成度</p>
-            <p className="mt-1 font-display text-[23px] font-extrabold leading-none tabular text-on-surface">
+            <p className="whitespace-nowrap text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">行前完成度</p>
+            <p className="mt-1 whitespace-nowrap font-display text-[23px] font-extrabold leading-none tabular text-on-surface">
               {checkedCount}
               <span className="ml-1 text-[13px] font-bold text-on-surface-variant">/ {totalCheckCount} 项</span>
             </p>
@@ -387,8 +387,8 @@ export default function ListPage() {
         <div className="rounded-[28px] bg-surface-low p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">现场速览</p>
-              <p className="mt-1 font-display text-[23px] font-extrabold leading-none tabular text-on-surface">
+              <p className="whitespace-nowrap text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">现场速览</p>
+              <p className="mt-1 whitespace-nowrap font-display text-[23px] font-extrabold leading-none tabular text-on-surface">
                 {plan.scheduled.length} 站
                 <span className="mx-1.5 text-outline">·</span>
                 {plan.returnMin !== null ? formatHHMM(plan.returnMin) : "--:--"}
@@ -417,8 +417,8 @@ export default function ListPage() {
         <div className="rounded-[28px] bg-surface-low @min-[480px]:col-span-2 p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">计划总预算</p>
-              <p className="mt-1 font-display text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular text-on-surface">
+              <p className="whitespace-nowrap text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">计划总预算</p>
+              <p className="mt-1 whitespace-nowrap font-display text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular text-on-surface">
                 <span className="mr-0.5 text-[17px] font-bold text-on-surface-variant">¥</span>
                 {summary.plannedTotal.toLocaleString("zh-CN")}
               </p>
@@ -427,11 +427,11 @@ export default function ListPage() {
               <Wallet className="size-5" aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-3.5 flex items-center justify-between gap-2 text-[11.5px] font-semibold text-on-surface-variant">
-            <span>
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-semibold text-on-surface-variant">
+            <span className="whitespace-nowrap">
               已付 / 已预约 <b className="tabular text-success">¥{paidTotal}</b>
             </span>
-            <span>
+            <span className="whitespace-nowrap">
               待付 <b className="tabular text-on-surface">¥{unpaidTotal}</b>
             </span>
           </div>
@@ -467,7 +467,7 @@ export default function ListPage() {
                   <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
                   证件与票务
                 </h3>
-                <span className="text-[11px] font-semibold text-on-surface-variant">
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-on-surface-variant">
                   {DOC_ITEMS.filter((d) => checklist.checked[d.id]).length + customDefs.filter((d) => d.group === "docs" && checklist.checked[d.id]).length} /{" "}
                   {DOC_ITEMS.length + customDefs.filter((d) => d.group === "docs").length}
                 </span>
@@ -507,7 +507,7 @@ export default function ListPage() {
                   <Backpack className="size-4 text-primary" aria-hidden="true" />
                   随身物品与体力
                 </h3>
-                <span className="text-[11px] font-semibold text-on-surface-variant">
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-on-surface-variant">
                   {GEAR_ITEMS.filter((d) => checklist.checked[d.id]).length + customDefs.filter((d) => d.group === "gear" && checklist.checked[d.id]).length} /{" "}
                   {GEAR_ITEMS.length + customDefs.filter((d) => d.group === "gear").length}
                 </span>
@@ -676,7 +676,7 @@ export default function ListPage() {
                     <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-highest">
                       <div className={cn("h-full rounded-full transition-[width] duration-700", b.key === "ticket" ? "bg-primary" : "bg-secondary")} style={{ width: `${pct}%` }} />
                     </div>
-                    <span className="w-16 shrink-0 text-right font-display text-[12px] font-extrabold tabular text-on-surface">¥{b.amount}</span>
+                    <span className="w-16 shrink-0 whitespace-nowrap text-right font-display text-[12px] font-extrabold tabular text-on-surface">¥{b.amount}</span>
                   </div>
                 );
               })}
@@ -685,7 +685,7 @@ export default function ListPage() {
             <div className="mt-4 border-t border-outline-variant/60 pt-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[12.5px] font-extrabold text-on-surface">站点预算条目</h3>
-                <span className="text-[11px] font-semibold text-on-surface-variant">{summary.items.length} 项</span>
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-on-surface-variant">{summary.items.length} 项</span>
               </div>
               {summary.items.length === 0 ? (
                 <div className="mt-3">

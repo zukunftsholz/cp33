@@ -341,8 +341,11 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
                   {boothBlocks
                     .filter((b) => b.hall === id)
                     .map((b, idx) => {
-                      const fill =
-                        b.kind === "special"
+                      const isPartitionedKind = b.kind === "doujin" || b.kind === "creator" || b.kind === "indie";
+                      const useNeutralBase = showZones && Boolean(boothData) && isPartitionedKind;
+                      const fill = useNeutralBase
+                        ? "var(--map-hub)"
+                        : b.kind === "special"
                           ? "var(--md-tertiary)"
                           : b.kind === "indie"
                             ? "var(--md-error)"
@@ -351,17 +354,28 @@ export function MapSvg({ className, view = defaults, ...options }: MapSvgProps) 
                               : b.kind === "corp"
                                 ? "var(--md-primary)"
                                 : tone + "-stroke)";
-                      const fillOp =
-                        b.kind === "special" ? 0.36 : b.kind === "indie" ? 0.34 : b.kind === "creator" ? 0.32 : b.kind === "corp" ? 0.32 : 0.28;
+                      const fillOp = useNeutralBase
+                        ? 0.82
+                        : b.kind === "special"
+                          ? 0.36
+                          : b.kind === "indie"
+                            ? 0.34
+                            : b.kind === "creator"
+                              ? 0.32
+                              : b.kind === "corp"
+                                ? 0.32
+                                : 0.28;
+                      const stroke = useNeutralBase ? "var(--map-hall-stroke)" : fill;
+                      const strokeOp = useNeutralBase ? 0.55 : 0.72;
                       return (
                         <path
                           key={`${id}-bb-${idx}`}
                           d={outline(b.polygon)}
                           fill={fill}
                           fillOpacity={fillOp}
-                          stroke={fill}
+                          stroke={stroke}
                           strokeWidth={Math.min(0.9, 0.72 / Math.max(1, scale * 0.5))}
-                          strokeOpacity={0.72}
+                          strokeOpacity={strokeOp}
                         />
                       );
                     })}

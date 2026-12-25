@@ -151,7 +151,7 @@ export default function IntelPage() {
           <h2 id="urgent-heading" className="font-display text-[19px] font-extrabold tracking-[-0.02em] text-on-surface">
             重点速查
           </h2>
-          <span className="text-[11.5px] font-bold text-on-surface-variant">
+          <span className="shrink-0 whitespace-nowrap text-[11.5px] font-bold text-on-surface-variant">
             距开展 <b className="tabular text-on-surface">{countdown.phase === "before" ? `${countdown.big} 天` : countdown.label}</b>
           </span>
         </div>
@@ -167,7 +167,7 @@ export default function IntelPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-[10.5px] font-extrabold", tone.badge)}>
+                      <span className={cn("inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[10.5px] font-extrabold", tone.badge)}>
                         {n.tag}
                       </span>
                       <span className="text-[10.5px] font-bold opacity-70">{n.meta}</span>
@@ -181,7 +181,7 @@ export default function IntelPage() {
                   <button
                     type="button"
                     onClick={() => openSourceUrl(assetUrl(n.sourceUrl), showToast, n.sourceLabel)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/10 px-2.5 py-1.5 text-[11px] font-extrabold underline-offset-2 hover:underline"
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-black/10 px-2.5 py-1.5 text-[11px] font-extrabold underline-offset-2 hover:underline"
                   >
                     查看来源
                     <ExternalLink className="size-3" aria-hidden="true" />
@@ -232,11 +232,11 @@ export default function IntelPage() {
                     )}
                     <div className="relative flex items-center justify-between gap-2">
                       <span className={cn("text-[13px] font-extrabold", isVip ? "text-[#F0C66F]" : "text-on-surface")}>{t.name}</span>
-                      <span className={cn("rounded-full px-2.5 py-1 text-[10.5px] font-extrabold", isVip ? "bg-[#001a2e] text-[#CDEEFF] ring-1 ring-[#8FCFEC]/30 dark:bg-[#000000]" : "bg-surface-container-high text-on-surface-variant")}>
+                      <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10.5px] font-extrabold", isVip ? "bg-[#001a2e] text-[#CDEEFF] ring-1 ring-[#8FCFEC]/30 dark:bg-[#000000]" : "bg-surface-container-high text-on-surface-variant")}>
                         参考入场 {t.entry}
                       </span>
                     </div>
-                    <div className="relative mt-3 flex items-baseline gap-1">
+                    <div className="relative mt-3 flex items-baseline gap-1 whitespace-nowrap">
                       <span className="font-display text-[17px] font-bold opacity-70">¥</span>
                       <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular">{t.price}</span>
                       <span className={cn("ml-1 text-[11.5px] font-semibold", isVip ? "text-[#D9F2FF]/65" : "text-on-surface-variant")}>/ 单日</span>
@@ -354,13 +354,13 @@ export default function IntelPage() {
                   </span>
                   <div className={cn("min-w-0 flex-1", it.status === "done" && "opacity-70")}>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-display text-[12px] font-extrabold tabular text-on-surface">{it.date}</span>
-                      <span className="text-[10.5px] font-bold text-on-surface-variant">{it.weekday}</span>
+                      <span className="whitespace-nowrap font-display text-[12px] font-extrabold tabular text-on-surface">{it.date}</span>
+                      <span className="whitespace-nowrap text-[10.5px] font-bold text-on-surface-variant">{it.weekday}</span>
                       {it.status === "now" && (
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-[9.5px] font-extrabold text-on-primary">最近截止</span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9.5px] font-extrabold text-on-primary">最近截止</span>
                       )}
                       {it.status === "done" && (
-                        <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[9.5px] font-bold text-on-surface-variant">已发生</span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-container-high px-2 py-0.5 text-[9.5px] font-bold text-on-surface-variant">已发生</span>
                       )}
                     </div>
                     <h3 className="mt-1 text-[13px] font-extrabold leading-snug text-on-surface">{it.title}</h3>
@@ -419,8 +419,8 @@ export default function IntelPage() {
                     loading="lazy"
                     className="aspect-[16/10] w-full object-cover transition-transform duration-200 group-hover:scale-105"
                   />
-                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/75 via-black/40 to-transparent px-2.5 pb-1.5 pt-4 text-[11.5px] font-extrabold text-white">
-                    <span>{img.label}</span>
+                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 whitespace-nowrap bg-gradient-to-t from-black/75 via-black/40 to-transparent px-2.5 pb-1.5 pt-4 text-[11.5px] font-extrabold text-white">
+                    <span className="truncate">{img.label}</span>
                     <ExternalLink className="size-3 shrink-0 opacity-90" aria-hidden="true" />
                   </span>
                 </button>

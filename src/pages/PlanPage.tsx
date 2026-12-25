@@ -80,16 +80,8 @@ import {
 } from "../data/map";
 import { useApp } from "../state/AppContext";
 import type { ArrivalMode, Crowd, DayId, DepartureMode, ExitMode, OrderMode, OriginId, Stop, TicketId } from "../types";
-import {
-  Badge,
-  Button,
-  IconButton,
-  M3E_MOTION,
-  SegmentedControl,
-  SplitButton,
-  Switch,
-  cn
-} from "../components/ui";
+import { Badge, Button, IconButton, M3E_MOTION, SegmentedControl, SplitButton, Switch, cn } from "../components/ui";
+import { Sheet } from "../components/Overlay";
 import { HallChip, PRIORITY_STYLE, VerifiedBadge } from "../components/meta";
 import { MapSvg } from "../components/MapView";
 import { countActiveGates } from "../components/MapSvg";
@@ -320,7 +312,7 @@ function HeroCard() {
         <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#CDEEFF]/80">
           <div className="flex min-w-0 items-center gap-1.5 truncate">
             {trip.isSample && (
-              <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[#F0C66F]/20 px-1.5 text-[10px] font-extrabold text-[#FBF7CA]">
+              <span className="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full bg-[#F0C66F]/20 px-1.5 text-[10px] font-extrabold text-[#FBF7CA]">
                 示例
               </span>
             )}
@@ -328,7 +320,7 @@ function HeroCard() {
               {ticket.name} ¥{ticket.price} · {ticket.entry} 入场
             </span>
             <span className="opacity-40">·</span>
-            <span className="shrink-0 font-bold text-[#FBF7CA]">
+            <span className="shrink-0 whitespace-nowrap font-bold text-[#FBF7CA]">
               {countdown.phase === "before"
                 ? `剩 ${countdown.big} 天`
                 : countdown.phase === "ended"
@@ -339,7 +331,7 @@ function HeroCard() {
           <button
             type="button"
             onClick={() => setPage("intel")}
-            className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#F0C66F] underline-offset-2 hover:underline"
+            className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-bold text-[#F0C66F] underline-offset-2 hover:underline"
           >
             依据
             <ChevronRight className="size-3" aria-hidden="true" />
@@ -349,15 +341,15 @@ function HeroCard() {
         {/* 行 3：紧凑四列核心指标条 */}
         <div className="grid grid-cols-4 divide-x divide-white/10 rounded-[14px] bg-white/[0.06] px-1 py-2 ring-1 ring-[#8FCFEC]/18 backdrop-blur-sm dark:bg-[#000d17]">
           <div className="px-1 text-center">
-            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">停靠点</p>
-            <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
+            <p className="whitespace-nowrap text-[10.5px] font-bold text-[#B8E6FF]/70">停靠点</p>
+            <div className="mt-0.5 flex items-baseline justify-center gap-0.5 whitespace-nowrap">
               <AnimatedValue value={String(placedCount)} className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]" />
               <span className="text-[10.5px] font-bold text-[#B8E6FF]/70">站</span>
             </div>
           </div>
           <div className="px-1 text-center">
-            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">步行</p>
-            <div className="mt-0.5">
+            <p className="whitespace-nowrap text-[10.5px] font-bold text-[#B8E6FF]/70">步行</p>
+            <div className="mt-0.5 whitespace-nowrap">
               <AnimatedValue
                 value={hasPlaced ? formatDistance(plan.totalDistanceM).replace(/^约\s*/, "") : "—"}
                 className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]"
@@ -365,8 +357,8 @@ function HeroCard() {
             </div>
           </div>
           <div className="px-1 text-center">
-            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">耗时</p>
-            <div className="mt-0.5">
+            <p className="whitespace-nowrap text-[10.5px] font-bold text-[#B8E6FF]/70">耗时</p>
+            <div className="mt-0.5 whitespace-nowrap">
               <AnimatedValue
                 value={hasPlaced ? `${plan.totalWalkMin}分` : "—"}
                 className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]"
@@ -374,8 +366,8 @@ function HeroCard() {
             </div>
           </div>
           <div className="px-1 text-center">
-            <p className="text-[10.5px] font-bold text-[#B8E6FF]/70">{isWander ? "闭馆" : "返程"}</p>
-            <div className="mt-0.5">
+            <p className="whitespace-nowrap text-[10.5px] font-bold text-[#B8E6FF]/70">{isWander ? "闭馆" : "返程"}</p>
+            <div className="mt-0.5 whitespace-nowrap">
               <AnimatedValue
                 value={plan.returnMin !== null ? formatHHMM(plan.returnMin) : "—"}
                 className="font-display text-[17px] font-extrabold leading-none text-[#EEF9FF]"
@@ -544,7 +536,7 @@ function StopMenu({
   }
 
   const itemClass =
-    "state-layer m3e-shape-morph flex h-10 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[13px] font-semibold text-on-surface active:rounded-[8px] disabled:opacity-35";
+    "state-layer m3e-shape-morph flex h-10 w-full items-center gap-2.5 whitespace-nowrap rounded-[12px] px-3 text-left text-[13px] font-semibold text-on-surface active:rounded-[8px] disabled:opacity-35";
 
   return (
     <div className="relative" ref={ref}>
@@ -686,7 +678,7 @@ function StopCardBody({
           <div className="min-w-0 flex-1">
             {item ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                <span className="font-display text-[15px] font-extrabold leading-none tabular text-on-surface">
+                <span className="whitespace-nowrap font-display text-[15px] font-extrabold leading-none tabular text-on-surface">
                   {formatHHMM(item.startMin)}–{formatHHMM(item.endMin)}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-on-surface-variant">
@@ -698,21 +690,21 @@ function StopCardBody({
                     : `步行 ${item.walkBeforeMin} 分 · ${formatDistance(item.walkBeforeM)}`}
                 </span>
                 {item.waitMin > 0 && (
-                  <span className="inline-flex h-6 items-center gap-1 rounded-full bg-tertiary-container px-2 text-[10.5px] font-bold text-on-tertiary-container">
-                    <Hourglass className="size-3" aria-hidden="true" />
+                  <span className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-tertiary-container px-2 text-[10.5px] font-bold text-on-tertiary-container">
+                    <Hourglass className="size-3 shrink-0" aria-hidden="true" />
                     等待 {item.waitMin} 分
                   </span>
                 )}
                 {item.windowLate && (
-                  <span className="inline-flex h-6 items-center gap-1 rounded-full bg-error-container px-2 text-[10.5px] font-bold text-on-error-container">
-                    <CircleAlert className="size-3" aria-hidden="true" />
+                  <span className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-error-container px-2 text-[10.5px] font-bold text-on-error-container">
+                    <CircleAlert className="size-3 shrink-0" aria-hidden="true" />
                     时间窗冲突
                   </span>
                 )}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-tertiary-container px-2.5 text-[11.5px] font-bold text-on-tertiary-container">
+                <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tertiary-container px-2.5 text-[11.5px] font-bold text-on-tertiary-container">
                   <MapPin className="size-3.5" aria-hidden="true" />
                   待定位
                 </span>
@@ -771,7 +763,7 @@ function StopCardBody({
               toggleHot(stop.uid);
             }}
             className={cn(
-              "state-layer inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-extrabold transition-colors",
+              "state-layer inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-extrabold transition-colors",
               stop.hot
                 ? "bg-primary text-on-primary shadow-soft"
                 : "bg-surface-container-high text-on-surface-variant hover:text-primary"
@@ -782,7 +774,7 @@ function StopCardBody({
           </button>
           {stop.isTour && (stop.tourBoothCount ?? 0) > 1 && (
             <span
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary-container px-2.5 text-[11.5px] font-extrabold text-on-secondary-container"
+              className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-secondary-container px-2.5 text-[11.5px] font-extrabold text-on-secondary-container"
               title={stop.tourSpan ? `巡礼范围：${stop.tourSpan}` : "专区 / 街道巡礼计划"}
             >
               <Compass className="size-3" aria-hidden="true" />
@@ -791,7 +783,7 @@ function StopCardBody({
           )}
           <span
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold",
+              "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold",
               priority.chip
             )}
             title={meta.description}
@@ -800,19 +792,19 @@ function StopCardBody({
             {meta.label}
           </span>
           <VerifiedBadge verified={stop.verified} />
-          <span className="inline-flex h-7 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
-            <Timer className="size-3.5" aria-hidden="true" />
+          <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
+            <Timer className="size-3.5 shrink-0" aria-hidden="true" />
             停留 {stop.dwellMin} 分
           </span>
           {stop.window && (
-            <span className="inline-flex h-7 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
-              <Clock3 className="size-3.5" aria-hidden="true" />
-              时间窗 {windowLabel(stop.window)}
+            <span className="inline-flex h-7 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
+              <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">时间窗 {windowLabel(stop.window)}</span>
             </span>
           )}
           {stop.budget && (
-            <span className="inline-flex h-7 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
-              <Wallet className="size-3.5" aria-hidden="true" />¥{stop.budget.amount} · {BUDGET_META[stop.budget.category].label} ·{" "}
+            <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2.5 text-[11.5px] font-bold text-on-surface-variant">
+              <Wallet className="size-3.5 shrink-0" aria-hidden="true" />¥{stop.budget.amount} · {BUDGET_META[stop.budget.category].label} ·{" "}
               {stop.budget.bought ? "已付" : "待付"}
             </span>
           )}
@@ -826,7 +818,7 @@ function StopCardBody({
           <button
             type="button"
             onClick={onEdit}
-            className="state-layer mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-tertiary-container px-3.5 text-[12px] font-bold text-on-tertiary-container"
+            className="state-layer mt-3 inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tertiary-container px-3.5 text-[12px] font-bold text-on-tertiary-container"
           >
             <MapPin className="size-3.5" aria-hidden="true" />
             设置展馆 / 调整信息
@@ -943,7 +935,7 @@ function WarningBanner({
         <button
           type="button"
           onClick={onAction}
-          className="state-layer shrink-0 rounded-full bg-black/10 px-3 py-1.5 text-[11.5px] font-extrabold"
+          className="state-layer shrink-0 whitespace-nowrap rounded-full bg-black/10 px-3 py-1.5 text-[11.5px] font-extrabold"
         >
           {actionLabel}
         </button>
@@ -972,6 +964,7 @@ function StopsSection() {
   } = useApp();
 
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
@@ -1027,16 +1020,33 @@ function StopsSection() {
     <section aria-labelledby="stops-heading" className="space-y-4">
       <div className="flex flex-col gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="stops-heading" className="font-display text-[22px] font-extrabold tracking-[-0.02em] text-on-surface sm:text-[24px]">
-              停靠顺序
-            </h2>
-            <Badge tone="neutral">{trip.stops.length} 个地点</Badge>
-            {optimizing && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-container px-2.5 py-1 text-[11px] font-bold text-on-primary-container">
-                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
-                正在优化…
-              </span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 id="stops-heading" className="font-display text-[22px] font-extrabold tracking-[-0.02em] text-on-surface sm:text-[24px]">
+                停靠顺序
+              </h2>
+              <Badge tone="neutral">{trip.stops.length} 个地点</Badge>
+              {optimizing && (
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-container px-2.5 py-1 text-[11px] font-bold text-on-primary-container">
+                  <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                  正在优化…
+                </span>
+              )}
+            </div>
+            {trip.stops.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (trip.stops.length > 2 && !trip.isSample) setConfirmClearOpen(true);
+                  else clearStops();
+                }}
+                aria-label={trip.isSample ? "清空示例行程的全部停靠点" : "清空全部停靠点"}
+                title={trip.isSample ? "清空示例" : "清空全部停靠点"}
+                className="state-layer inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-on-error-container"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                <span>{trip.isSample ? "清空示例" : "清空"}</span>
+              </button>
             )}
           </div>
           <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-on-surface-variant">
@@ -1045,31 +1055,39 @@ function StopsSection() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <div className="no-scrollbar -mx-1 min-w-0 flex-1 overflow-x-auto px-1 pb-0.5">
-            <SegmentedControl
-              options={modeOptions}
-              value={trip.orderMode}
-              onChange={(mode) => setOrderMode(mode)}
-              ariaLabel="路线排序方式"
-              disabled={optimizing}
-              className="w-max"
-            />
-          </div>
-          {trip.stops.length > 0 && (
-            <button
-              type="button"
-              onClick={clearStops}
-              aria-label={trip.isSample ? "清空示例行程的全部停靠点" : "清空全部停靠点"}
-              title={trip.isSample ? "清空示例" : "清空全部停靠点"}
-              className="state-layer inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold text-on-surface-variant transition-colors hover:bg-error-container hover:text-on-error-container sm:px-3"
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{trip.isSample ? "清空示例" : "清空"}</span>
-            </button>
-          )}
-        </div>
+        <SegmentedControl
+          options={modeOptions}
+          value={trip.orderMode}
+          onChange={(mode) => setOrderMode(mode)}
+          ariaLabel="路线排序方式"
+          disabled={optimizing}
+          size="sm"
+          fullWidth
+        />
       </div>
+
+      <Sheet
+        open={confirmClearOpen}
+        onClose={() => setConfirmClearOpen(false)}
+        title="确定清空全部停靠点？"
+        subtitle={`当前行程共有 ${trip.stops.length} 个地点，清空后仍可在底部提示中点击撤销。`}
+        size="sm"
+      >
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="filled"
+            onClick={() => {
+              setConfirmClearOpen(false);
+              clearStops();
+            }}
+          >
+            确认清空
+          </Button>
+          <Button variant="text" onClick={() => setConfirmClearOpen(false)}>
+            取消
+          </Button>
+        </div>
+      </Sheet>
 
       {/* 提醒 */}
       <div className="space-y-2">
@@ -1209,9 +1227,9 @@ function StopsSection() {
                       </p>
                     )}
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-2.5 py-1.5 text-[11px] font-bold text-on-surface-variant">
-                    <Hourglass className="size-3.5" aria-hidden="true" />
-                    散场接驳 5 条线 · 15:00–19:00（P2 / 北广场）
+                  <span className="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-container-high px-2.5 py-1.5 text-[11px] font-bold text-on-surface-variant">
+                    <Hourglass className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">散场接驳 5 条线 · 15:00–19:00（P2 / 北广场）</span>
                   </span>
                 </div>
               </div>
@@ -1482,8 +1500,8 @@ function PlanSettingsCard() {
       {/* 票种 */}
       <div className="mt-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[12.5px] font-extrabold tracking-wide text-on-surface-variant">票种</h3>
-          <span className="text-[11px] font-semibold text-on-surface-variant/80">单日单次入场 · 禁二次入场</span>
+          <h3 className="whitespace-nowrap text-[12.5px] font-extrabold tracking-wide text-on-surface-variant">票种</h3>
+          <span className="whitespace-nowrap text-[11px] font-semibold text-on-surface-variant/80">单日单次入场 · 禁二次入场</span>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="选择票种">
           {ticketOptions.map((opt) => {
@@ -1503,7 +1521,7 @@ function PlanSettingsCard() {
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13.5px] font-extrabold">{opt.name}</span>
+                  <span className="whitespace-nowrap text-[13.5px] font-extrabold">{opt.name}</span>
                   {selected && (
                     <span className="grid size-5 place-items-center rounded-full bg-secondary text-on-secondary">
                       <Check className="size-3" aria-hidden="true" />
@@ -1551,7 +1569,7 @@ function PlanSettingsCard() {
       {/* 预计到场时间（支持提前排队，最早 06:00 / 地铁首班） */}
       <div className="mt-3 rounded-[20px] bg-surface-container-low px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="arrival-time" className="text-[12.5px] font-extrabold text-on-surface">
+          <label htmlFor="arrival-time" className="whitespace-nowrap text-[12.5px] font-extrabold text-on-surface">
             预计到场时间
           </label>
           <input
@@ -1650,10 +1668,10 @@ function PlanSettingsCard() {
           {/* 入场缓冲 */}
           <div>
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="queue-buffer" className="text-[12px] font-extrabold text-on-surface">
+              <label htmlFor="queue-buffer" className="whitespace-nowrap text-[12px] font-extrabold text-on-surface">
                 入场缓冲
               </label>
-              <span className="font-display text-[12px] font-extrabold tabular text-primary">
+              <span className="shrink-0 whitespace-nowrap font-display text-[12px] font-extrabold tabular text-primary">
                 {trip.queueMin} 分钟
               </span>
             </div>
@@ -1679,8 +1697,8 @@ function PlanSettingsCard() {
           {/* 人流强度 */}
           <div>
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[12px] font-extrabold text-on-surface">步行速度 / 人流</h3>
-              <span className="text-[10.5px] font-semibold text-on-surface-variant">{CROWD_META[trip.crowd].hint}</span>
+              <h3 className="whitespace-nowrap text-[12px] font-extrabold text-on-surface">步行速度 / 人流</h3>
+              <span className="whitespace-nowrap text-[10.5px] font-semibold text-on-surface-variant">{CROWD_META[trip.crowd].hint}</span>
             </div>
             <SegmentedControl
               options={crowdOptions}
@@ -1707,7 +1725,7 @@ function PlanSettingsCard() {
                     aria-checked={selected}
                     onClick={() => setArrivalMode(m.id)}
                     className={cn(
-                      "state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold transition-colors",
+                      "state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[12px] font-bold transition-colors",
                       selected
                         ? "bg-secondary-container text-on-secondary-container shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--md-secondary)_45%,transparent)]"
                         : "bg-surface-container text-on-surface-variant hover:text-on-surface"
@@ -1737,7 +1755,7 @@ function PlanSettingsCard() {
                       aria-checked={selected}
                       onClick={() => setOrigin(o.id)}
                       className={cn(
-                        "state-layer h-7 rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
+                        "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
                         selected ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
                       )}
                     >
@@ -1780,7 +1798,7 @@ function PlanSettingsCard() {
                     aria-checked={selected}
                     onClick={() => setDepartureMode(m.id)}
                     className={cn(
-                      "state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold transition-colors",
+                      "state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[12px] font-bold transition-colors",
                       selected
                         ? "bg-secondary-container text-on-secondary-container shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--md-secondary)_45%,transparent)]"
                         : "bg-surface-container text-on-surface-variant hover:text-on-surface"
@@ -1823,7 +1841,7 @@ function PlanSettingsCard() {
                       aria-checked={selected}
                       onClick={() => setExitOrigin(o.id)}
                       className={cn(
-                        "state-layer h-7 rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
+                        "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold transition-colors",
                         selected ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
                       )}
                     >

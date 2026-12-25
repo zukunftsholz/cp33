@@ -56,7 +56,7 @@ export function NumberStepper({
           }}
           className="tabular w-12 appearance-none bg-transparent text-center font-display text-[16px] font-extrabold text-on-surface outline-none [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        <span className="text-[11.5px] font-bold text-on-surface-variant">{unit}</span>
+        <span className="shrink-0 whitespace-nowrap text-[11.5px] font-bold text-on-surface-variant">{unit}</span>
       </label>
       <IconButton
         label={`增加${label}`}
@@ -87,11 +87,11 @@ export function FormRow({
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         {htmlFor ? (
-          <label htmlFor={htmlFor} className="text-[12.5px] font-extrabold tracking-wide text-on-surface">
+          <label htmlFor={htmlFor} className="whitespace-nowrap text-[12.5px] font-extrabold tracking-wide text-on-surface">
             {label}
           </label>
         ) : (
-          <span className="text-[12.5px] font-extrabold tracking-wide text-on-surface">{label}</span>
+          <span className="whitespace-nowrap text-[12.5px] font-extrabold tracking-wide text-on-surface">{label}</span>
         )}
         {hint && <span className="text-[11px] font-medium leading-snug text-on-surface-variant">{hint}</span>}
       </div>

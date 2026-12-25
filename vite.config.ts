@@ -41,6 +41,23 @@ function stubPwaRegisterPlugin(): Plugin {
   };
 }
 
+function cleanToyPagesFilesPlugin(): Plugin {
+  return {
+    name: "cp33-clean-toy-pages-files",
+    apply: "build",
+    async closeBundle() {
+      const dynamicImport = new Function("spec", "return import(spec)") as (spec: string) => Promise<Record<string, unknown>>;
+      const fs = (await dynamicImport("node:fs")) as { existsSync: (p: string) => boolean; rmSync: (p: string, o?: { force?: boolean }) => void };
+      const path = (await dynamicImport("node:path")) as { resolve: (...a: string[]) => string; join: (...a: string[]) => string };
+      const outDir = path.resolve("dist-toy");
+      for (const name of ["CNAME", ".nojekyll", "robots.txt", "sitemap.xml"]) {
+        const target = path.join(outDir, name);
+        if (fs.existsSync(target)) fs.rmSync(target, { force: true });
+      }
+    }
+  };
+}
+
 function emitVersionManifestPlugin(): Plugin {
   const payload = JSON.stringify({ version: APP_VERSION, buildId: BUILD_ID, builtAt: BUILT_AT });
   return {
@@ -75,13 +92,13 @@ export default defineConfig({
     tailwindcss(),
     emitVersionManifestPlugin(),
     ...(IS_TOY
-      ? [injectToySdkPlugin(), stubPwaRegisterPlugin()]
+      ? [injectToySdkPlugin(), stubPwaRegisterPlugin(), cleanToyPagesFilesPlugin()]
       : [
           VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
-      includeAssets: ["favicon.svg", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"],
       manifest: {
+        id: "./",
         name: "循火 · CP33 参展路线规划",
         short_name: "循火 CP33",
         description: "COMICUP 33 展馆地图、路线优化与离线找摊。",
@@ -90,7 +107,7 @@ export default defineConfig({
         scope: "./",
         display: "standalone",
         background_color: "#F1F9FD",
-        theme_color: "#0D74A8",
+        theme_color: "#F1F9FD",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },
@@ -99,12 +116,29 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,webp,json,ico,woff2,webmanifest}"],
-        // Keep core app + data JSONs + icons precached for instant offline boot; cache large posters & CJK font slices on demand
-        globIgnores: ["data/version.json", "reference/**/*.{jpg,webp}", "assets/noto-sans-sc-*.woff2"],
+        // Keep core app + data JSONs + icons precached for instant offline boot; cache 3D chunk, large posters & CJK font slices on demand
+        globIgnores: [
+          "data/version.json",
+          "reference/**/*.{jpg,webp}",
+          "assets/noto-sans-sc-*.woff2",
+          "assets/Venue3D-*.js",
+          "manifest.webmanifest",
+          "icon-192.png",
+          "icon-512.png",
+          "icon-maskable.png"
+        ],
         runtimeCaching: [
           {
             urlPattern: /\/data\/version\.json$/,
             handler: "NetworkOnly"
+          },
+          {
+            urlPattern: /\/assets\/Venue3D-.+\.js$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "cp33-3d-venue",
+              expiration: { maxEntries: 6, maxAgeSeconds: 30 * 24 * 60 * 60 }
+            }
           },
           {
             urlPattern: /\/reference\/.+\.(?:jpe?g|png|webp)$/i,

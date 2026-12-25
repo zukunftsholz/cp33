@@ -158,6 +158,9 @@ interface AppContextValue {
   clearStops: () => void;
   loadSample: () => void;
   importTrip: (raw: unknown) => boolean;
+  pendingShare: TripState | null;
+  applyPendingShare: (mode: "replace" | "merge") => void;
+  dismissPendingShare: () => void;
   isPoiInTrip: (poiId: string) => boolean;
   getStopByPoi: (poiId: string) => Stop | undefined;
 
@@ -196,7 +199,7 @@ interface AppContextValue {
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
 
-  /** MapPage official high-res hall image focus request */
+  /** Official high-res hall image focus request */
   officialMapRequest: { key: OfficialMapKey; seq: number } | null;
   openOfficialHallMap: (key: OfficialMapKey) => void;
   clearOfficialMapRequest: () => void;
@@ -246,12 +249,18 @@ function orderedSample() {
   return trip;
 }
 
-function loadInitialTrip(): { trip: TripState; fromShare: boolean } {
+function loadInitialTrip(): { trip: TripState; pendingShare: TripState | null; autoImportedShare: boolean } {
+  const stored = loadStoredTrip();
   if (typeof window !== "undefined") {
     const shared = extractShareFromHash(window.location.hash);
-    if (shared) return { trip: shared, fromShare: true };
+    if (shared) {
+      if (stored && stored.stops.length > 0 && !stored.isSample) {
+        return { trip: stored, pendingShare: shared, autoImportedShare: false };
+      }
+      return { trip: shared, pendingShare: null, autoImportedShare: true };
+    }
   }
-  return { trip: loadStoredTrip() ?? createEmptyTrip(), fromShare: false };
+  return { trip: stored ?? createEmptyTrip(), pendingShare: null, autoImportedShare: false };
 }
 
 function loadChecklist(): ChecklistState {
@@ -359,9 +368,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   /* Trip */
-  const initialRef = useRef<{ trip: TripState; fromShare: boolean } | null>(null);
+  const initialRef = useRef<{ trip: TripState; pendingShare: TripState | null; autoImportedShare: boolean } | null>(null);
   if (!initialRef.current) initialRef.current = loadInitialTrip();
   const [trip, setTripState] = useState<TripState>(() => initialRef.current!.trip);
+  const [pendingShare, setPendingShare] = useState<TripState | null>(() => initialRef.current!.pendingShare);
   const [optimizing, setOptimizing] = useState(false);
   const optimizeTimer = useRef<number | null>(null);
   const [indoorNavVer, setIndoorNavVer] = useState(0);
@@ -387,14 +397,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (initialRef.current?.fromShare) {
-      initialRef.current.fromShare = false;
+    const init = initialRef.current;
+    if (!init) return;
+    if (init.autoImportedShare || init.pendingShare) {
+      const hadAuto = init.autoImportedShare;
+      init.autoImportedShare = false;
+      init.pendingShare = null;
       try {
         window.history.replaceState({ page: "plan", cp33: true }, "", `${window.location.pathname}${window.location.search}`);
       } catch {
         /* noop */
       }
-      showToast("已导入分享的 CP33 行程", { tone: "success" });
+      if (hadAuto) {
+        showToast("已导入分享的 CP33 行程", { tone: "success" });
+      }
     }
   }, [showToast]);
 
@@ -929,6 +945,66 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
+  const applyPendingShare = useCallback(
+    (mode: "replace" | "merge") => {
+      if (!pendingShare) return;
+      if (mode === "replace") {
+        let previous: TripState | null = null;
+        setTripState((prev) => {
+          previous = prev;
+          return { ...pendingShare, isSample: false };
+        });
+        setPendingShare(null);
+        showToast("已替换为分享行程", {
+          tone: "success",
+          actionLabel: "撤销",
+          onAction: () => {
+            if (previous) setTripState(previous);
+          }
+        });
+        return;
+      }
+      let addedCount = 0;
+      setTripState((prev) => {
+        const seenPoi = new Set(prev.stops.map((s) => s.poiId).filter(Boolean));
+        const seenCode = new Set(
+          prev.stops
+            .map((s) => s.boothCode?.toLowerCase().replace(/\s+/g, ""))
+            .filter(Boolean)
+        );
+        const seenKey = new Set(prev.stops.map((s) => `${s.hall}|${s.name.trim().toLowerCase()}`));
+        const seenUids = new Set(prev.stops.map((s) => s.uid));
+        const extras: Stop[] = [];
+        for (const s of pendingShare.stops) {
+          const codeKey = s.boothCode?.toLowerCase().replace(/\s+/g, "");
+          const nameKey = `${s.hall}|${s.name.trim().toLowerCase()}`;
+          if ((s.poiId && seenPoi.has(s.poiId)) || (codeKey && seenCode.has(codeKey)) || seenKey.has(nameKey)) {
+            continue;
+          }
+          let uid = s.uid;
+          while (seenUids.has(uid)) uid = makeUid("stop");
+          seenUids.add(uid);
+          if (s.poiId) seenPoi.add(s.poiId);
+          if (codeKey) seenCode.add(codeKey);
+          seenKey.add(nameKey);
+          extras.push({ ...s, uid });
+        }
+        addedCount = extras.length;
+        if (extras.length === 0) return prev;
+        const merged = [...prev.stops, ...extras];
+        const nextStops = prev.orderMode === "custom" ? merged : optimizeStopOrder(merged, prev.orderMode, prev.origin, prev);
+        return { ...prev, stops: nextStops, isSample: false };
+      });
+      setPendingShare(null);
+      showToast(addedCount > 0 ? `已合并 ${addedCount} 个新站点` : "分享中的站点均已存在", { tone: "success" });
+    },
+    [pendingShare, showToast]
+  );
+
+  const dismissPendingShare = useCallback(() => {
+    setPendingShare(null);
+  }, []);
+
   /* Checklist */
   const [checklist, setChecklist] = useState<ChecklistState>(loadChecklist);
   useEffect(() => {
@@ -1141,6 +1217,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearStops,
     loadSample,
     importTrip,
+    pendingShare,
+    applyPendingShare,
+    dismissPendingShare,
     isPoiInTrip,
     getStopByPoi,
     checklist,

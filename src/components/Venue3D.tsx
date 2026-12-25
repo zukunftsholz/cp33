@@ -155,6 +155,8 @@ function Rig({ spin, reset, cut, insetLeft, insetTop, insetBottom, controls, onV
   );
 }
 
+const pendingGeometryDispose = new WeakMap<BufferGeometry, number>();
+
 function Shell({
   geometry,
   select,
@@ -170,7 +172,20 @@ function Shell({
   soft?: boolean;
   dark?: boolean;
 }) {
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => {
+    const pending = pendingGeometryDispose.get(geometry);
+    if (pending !== undefined) {
+      window.cancelAnimationFrame(pending);
+      pendingGeometryDispose.delete(geometry);
+    }
+    return () => {
+      const id = window.requestAnimationFrame(() => {
+        pendingGeometryDispose.delete(geometry);
+        geometry.dispose();
+      });
+      pendingGeometryDispose.set(geometry, id);
+    };
+  }, [geometry]);
   return (
     <mesh
       geometry={geometry}
@@ -370,7 +385,7 @@ export default function Venue3D(options: Venue3DProps) {
           data-pos="first"
           data-selected={cut ? "true" : "false"}
           onClick={() => setCut((v) => !v)}
-          className="state-layer m3e-connected-btn inline-flex h-8 items-center gap-1 px-3 text-on-surface aria-pressed:bg-primary aria-pressed:text-on-primary"
+          className="state-layer m3e-connected-btn inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap px-3 text-on-surface aria-pressed:bg-primary aria-pressed:text-on-primary"
         >
           <Layers className="size-3.5" />
           {cut ? "合盖" : "揭盖"}
@@ -381,7 +396,7 @@ export default function Venue3D(options: Venue3DProps) {
           data-pos="last"
           data-selected={spin ? "true" : "false"}
           onClick={() => setSpin((v) => !v)}
-          className="state-layer m3e-connected-btn inline-flex h-8 items-center gap-1 px-3 text-on-surface-variant aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container"
+          className="state-layer m3e-connected-btn inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap px-3 text-on-surface-variant aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container"
         >
           <RotateCw className="size-3.5" />
           {spin ? "停转" : "旋转"}
