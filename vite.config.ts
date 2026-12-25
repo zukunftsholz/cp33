@@ -4,8 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json" with { type: "json" };
 
-const APP_VERSION = pkg.version ?? "0.2.7";
-const BUILD_ID = `${APP_VERSION}-${Date.now().toString(36)}`;
+const APP_VERSION = pkg.version;
+const BUILD_ID = `${APP_VERSION}-${(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.GITHUB_SHA?.slice(0, 7) ?? Date.now().toString(36)}`;
 const BUILT_AT = new Date().toISOString();
 
 function emitVersionManifestPlugin(): Plugin {
@@ -61,9 +61,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,json,ico,woff2,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,webp,json,ico,woff2,webmanifest}"],
         // Keep core app + data JSONs + icons precached for instant offline boot; cache large posters & CJK font slices on demand
-        globIgnores: ["data/version.json", "reference/**/*.jpg", "assets/noto-sans-sc-*.woff2"],
+        globIgnores: ["data/version.json", "reference/**/*.{jpg,webp}", "assets/noto-sans-sc-*.woff2"],
         runtimeCaching: [
           {
             urlPattern: /\/data\/version\.json$/,
@@ -96,7 +96,7 @@ export default defineConfig({
     })
   ],
   build: {
-    chunkSizeWarningLimit: 1100,
+    chunkSizeWarningLimit: 950,
     rollupOptions: {
       output: {
         manualChunks(id: string) {

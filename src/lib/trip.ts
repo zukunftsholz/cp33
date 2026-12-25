@@ -385,7 +385,7 @@ export function tripSummaryText(trip: TripState, plan: RoutePlan): string {
     lines.push(`📍 待定位：${plan.unplaced.map((s) => s.name).join("、")}`);
   }
   lines.push("");
-  lines.push("非官方工具 · 循火 CP33（数据基于 2026-12-24 终宣与 CPP 7728×3699 单馆图，步行耗时为估算）。");
+  lines.push("非官方工具 · 循火 CP33（数据基于 2026-12-24 终宣与 官方单馆图，步行耗时为估算）。");
   return lines.join("\n");
 }
 

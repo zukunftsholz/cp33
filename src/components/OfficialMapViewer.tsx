@@ -118,7 +118,7 @@ export function OfficialMapViewer({
       </div>
 
       <p className="px-1.5 text-[11px] font-medium text-on-surface-variant">
-        {meta.note} · 滚轮 / 双指缩放，放大后拖拽平移（来源：CPP 官网 7728×3699 单馆原图优化版 / 网盘全馆图）
+        {meta.note} · 滚轮 / 双指缩放，放大后拖拽平移（来源：官方网盘原图，原生宽度 4776px；CPP 官网 7728px 版为放大图，无额外细节）
       </p>
 
       <div

@@ -465,7 +465,7 @@ export default function ExplorePage() {
       v: b.v,
       gx: b.gx,
       gy: b.gy,
-      sourceLabel: "CP33 终宣图9 & 单馆超清图",
+      sourceLabel: "CP33 终宣图9 & 单馆官方图",
       desc: [b.stamp ? `集章：${b.stamp.cond} → ${b.stamp.prize}` : "", b.alipay ? "支付宝碰一下兑换点" : ""].filter(Boolean).join(" · "),
       priority: asHot ? "must" : b.stamp ? "high" : "normal",
       hot: asHot ? true : undefined,
@@ -1113,7 +1113,7 @@ export default function ExplorePage() {
             );
           })}
           <a
-            href={assetUrl("reference/cp33-zones-streets-summary.jpg")}
+            href={assetUrl("reference/cp33-zones-streets-summary.webp")}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between rounded-[16px] bg-surface-container px-3 py-2 text-[11.5px] font-bold text-primary"

@@ -255,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <p>
                 终宣数据 {EVENT.lastVerified}
                 <br />
-                10,148 摊 · 225 企业 · 7 馆超清图
+                10,148 摊 · 225 企业 · 7 馆官方馆图
               </p>
             </div>
           </div>

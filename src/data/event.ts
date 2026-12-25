@@ -192,12 +192,12 @@ export const URGENT_NOTICES: UrgentNotice[] = [
     id: "final-map-live",
     tone: "info",
     tag: "终宣数据",
-    title: "7 馆超清图与全量摊位已接入",
+    title: "7 馆官方馆图与全量摊位已接入",
     detail:
       "1.1H–6.1H、8.1H 共 7 个开放馆（7.1H 为普通票安检缓冲区），覆盖 10,148 同人/创/游摊位、225 企业展位、165 枚集章星标与 102 处支付宝打卡点。",
     meta: "2026-12-24 终宣 + CPP 单馆图",
     sourceLabel: "全馆总览原图",
-    sourceUrl: "/reference/halls/all-venue.jpg"
+    sourceUrl: "/reference/halls/all-venue.webp"
   },
   {
     id: "official-entry-exit",
@@ -208,7 +208,7 @@ export const URGENT_NOTICES: UrgentNotice[] = [
       "2 号线终点已西延至蟠祥路·国家会计学院（勿坐过站）。入场仅 5/6 号口出站（普票→南广场→7.1H；COSER→涞港路→东登录厅；VIP→北广场→2/1 馆间）；17 号线 15 号口通北广场（2/17 须出站换乘）。离场经 4/5 或 5/6 天桥往 2 号线 9 号口进站；4/5 约 15:00 关闭后 4↔5 沿中央广场西缘绿虚线绕行。",
     meta: "终宣图2 / 图5 / 图6",
     sourceLabel: "入场路线原图",
-    sourceUrl: "/reference/cp33-official-entry.jpg"
+    sourceUrl: "/reference/cp33-official-entry.webp"
   },
   {
     id: "night-queue-rule",
@@ -245,7 +245,7 @@ export const EVENT_TIMELINE: TimelineItem[] = [
     date: "12.20",
     weekday: "周五起",
     title: "摊位号陆续下发",
-    detail: "摊主开始收到摊位号并制作摊宣；CPP 已于 12/24 上线 8 张超清场地图。",
+    detail: "摊主开始收到摊位号并制作摊宣；CPP 已于 12/24 上线 8 张官方场地图。",
     tone: "muted",
     status: "done"
   },
@@ -494,7 +494,7 @@ export const SOURCES: SourceRef[] = [
     label: "CP33 官方《游客入场路线》图（2026-12-24 发布）",
     publisher: "COMICUP 官方图（用户提供，本地存档）",
     date: "2026-12-24 存档",
-    url: "/reference/cp33-official-entry.jpg",
+    url: "/reference/cp33-official-entry.webp",
     supports:
       "普通票：2 号线 5/6 号口 → 南广场 → 7.1 馆安检检票 → 缓冲区；特殊着装普票：分流点后橙色路线 → 涞港路 → 东登录厅安检检票；VIP（含特殊着装 VIP）：2 号线 5/6 号口 → 北广场 → 2 号馆与 1 号馆之间通道（17 号线 15 号口经北广场可达），安检后无需缓冲区可直接入场；2 号线终点站已延长，注意提前下车。网约车下客：普通票 盈港东路、特殊着装普票 涞港路、VIP 崧泽大道；私家车：P3 地面停车场 / P8 地面停车场 / 北广场停车场。",
     confidence: "official"
@@ -504,7 +504,7 @@ export const SOURCES: SourceRef[] = [
     label: "CP33 官方《游客离场路线》图（2026-12-24 发布）",
     publisher: "COMICUP 官方图（用户提供，本地存档）",
     date: "2026-12-24 存档",
-    url: "/reference/cp33-official-exit.jpg",
+    url: "/reference/cp33-official-exit.webp",
     supports:
       "西出口（4/5 馆间）开放至 15:00 左右、散场高峰时关闭；5/6 馆间、3 馆/北登录厅间、1/8 馆间约 15:00 起启用。接驳车：4/5 或 5/6 → 天桥 → 国展 P2 停车场（15:00 起）；3 馆/北登录厅 → 北广场停车场（16:00 起）。地铁 2 号线：4/5 或 5/6 → 天桥（9 号口）；网约车：3 馆/北登录厅 → 国展 P15 地面停车场，或 1/8 → 虹桥枢纽商圈（步行约 800 m，推荐定位丽宝广场）。现场可能根据人流提前调整。",
     confidence: "official"
@@ -514,7 +514,7 @@ export const SOURCES: SourceRef[] = [
     label: "CP33 官方《环境保护计划》长图（可回收垃圾回收处与兑换规则）",
     publisher: "COMICUP 官方《环境保护计划》图（用户提供，本地存档）",
     date: "2026-12-23 存档 · 12.26–27 活动",
-    url: "/reference/cp33-eco-recycle.jpg",
+    url: "/reference/cp33-eco-recycle.webp",
     supports:
       "2 号馆（2.1H）3 号门附近设「可回收垃圾回收处」，现场以易拉宝指引；纸箱 / 纸盒 / 饮料瓶等可回收物兑换限定周边：1 个空瓶&纸箱 → 贴纸 1 枚，2 个空瓶&纸箱 → 徽章 1 枚；摊主出示电子摊主证，可用 2 个空瓶&纸箱从摊主特供池随机抽徽章 1 枚（共 8 款）；每日数量有限，先到先得。",
     confidence: "official"
@@ -651,7 +651,7 @@ export const SOURCES: SourceRef[] = [
     publisher: "无差别同人站 CPP",
     date: "2026-12-24 核验",
     url: "https://www.allcpp.cn/allcpp/event/event.do?event=7454",
-    supports: "已上线 8 张超清场地图（单馆 7728×3699）、10,087 个社团条目、209,853 人想去。",
+    supports: "已上线 8 张官方场地图、10,087 个社团条目、209,853 人想去。",
     confidence: "official"
   },
   {
@@ -727,7 +727,7 @@ export const FAQS = [
   },
   {
     q: "馆内点位坐标有多准？",
-    a: "摊位按 CPP 官网 7728×3699 单馆原图的真实排号映射为馆内示意坐标，跨馆与同馆粗排可靠；精确到米级排间距请切到「地图 → 官方馆图」查看超清原图。"
+    a: "摊位按 官方单馆原图的真实排号映射为馆内示意坐标，跨馆与同馆粗排可靠；精确到米级排间距请切到「地图 → 官方馆图」查看官方原图。"
   },
   {
     q: "可以出场后二次入场吗？",

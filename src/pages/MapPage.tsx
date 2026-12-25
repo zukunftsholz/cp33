@@ -216,12 +216,12 @@ export default function MapPage() {
             展馆地图<span className="text-primary">与步行路线</span>
           </h1>
           <p className="mt-2 max-w-3xl text-[13.5px] leading-relaxed text-on-surface-variant">
-            支持交互式 2D 平面、3D 沙盘与终宣 8 张官方超清馆图无缝切换；已标注 7 个开放馆（7.1H 为普票安检）、三通道入场、四出口分时离场、4↔5 馆间高峰绿虚线绕行与 17 处关键设施。
+            支持交互式 2D 平面、3D 沙盘与终宣 8 张官方馆图无缝切换；已标注 7 个开放馆（7.1H 为普票安检）、三通道入场、四出口分时离场、4↔5 馆间高峰绿虚线绕行与 17 处关键设施。
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Badge tone="gold" icon={<Info />}>
-            终宣 7 馆超清原图已接入
+            终宣 7 馆官方原图已接入
           </Badge>
         </div>
       </header>
@@ -380,7 +380,7 @@ export default function MapPage() {
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {viewMode === "official"
-                    ? "终宣 7 张 CPP 7728×3699 单馆原图 + 网盘《全馆地图》；滚轮 / 双指缩放，放大后拖拽平移。"
+                    ? "终宣官方网盘单馆原图（原生 4776px 宽）+ 网盘《全馆地图》（2953×2953）；滚轮 / 双指缩放，放大后拖拽平移。"
                     : viewMode === "3d"
                       ? "拖动旋转，双指或滚轮缩放。剖开屋顶可查看门廊与拥堵区，虚线为贴地路线。"
                       : "拖动平移，双指或滚轮缩放。"}
@@ -394,7 +394,7 @@ export default function MapPage() {
               )}
             </div>
             <p className="text-[10.5px] font-medium leading-relaxed text-on-surface-variant/80">
-              依据：CP33 终宣图1/2/5/6/7 与 CPP 7728×3699 单馆超清原图（2026-12-24）；矢量轮廓按 NECC 0 米层导览图拟合。
+              依据：CP33 终宣图1/2/5/6/7 与 官方单馆原图（2026-12-24）；矢量轮廓按 NECC 0 米层导览图拟合。
             </p>
           </div>
         </section>

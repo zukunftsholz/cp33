@@ -108,7 +108,7 @@ export function FinalIntelSection() {
             <p className="mt-0.5 text-[11.5px] text-on-surface-variant">P2 15:00 起 · 北广场 16:00 起 · 约 15 分/班</p>
           </div>
           <a
-            href={assetUrl("reference/cp33-shuttle.jpg")}
+            href={assetUrl("reference/cp33-shuttle.webp")}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-container-high px-3 text-[11.5px] font-bold text-primary"
@@ -186,7 +186,7 @@ export function FinalIntelSection() {
               </button>
             ))}
             <a
-              href={assetUrl("reference/cp33-facilities-food.jpg")}
+              href={assetUrl("reference/cp33-facilities-food.webp")}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-7 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11px] font-bold text-primary"

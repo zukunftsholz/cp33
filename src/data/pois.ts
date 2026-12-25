@@ -302,7 +302,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方活动", "环保回收", "回收兑换", "限定周边", "摊主特供"],
     verified: "official",
     sourceLabel: "CP33 官方《环境保护计划》图（2026-12-23 存档）",
-    sourceUrl: "/reference/cp33-eco-recycle.jpg",
+    sourceUrl: "/reference/cp33-eco-recycle.webp",
     sourceDate: "2026-12-23",
     defaultPriority: "low",
     defaultDwell: 5,
@@ -1549,7 +1549,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["特别企划", "三体"],
     verified: "official",
     sourceLabel: "CP33 终宣图12 & 6.1H 馆图",
-    sourceUrl: "/reference/halls/6_1H.jpg",
+    sourceUrl: "/reference/halls/6_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "high",
     defaultDwell: 20,
@@ -1570,7 +1570,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["舞台", "Day1", "新品秀"],
     verified: "official",
     sourceLabel: "CP33 终宣图13",
-    sourceUrl: "/reference/halls/6_1H.jpg",
+    sourceUrl: "/reference/halls/6_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "normal",
     defaultDwell: 30
@@ -1590,7 +1590,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["舞台", "Day1", "非遗"],
     verified: "official",
     sourceLabel: "CP33 终宣图12",
-    sourceUrl: "/reference/halls/6_1H.jpg",
+    sourceUrl: "/reference/halls/6_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "normal",
     defaultDwell: 25
@@ -1610,7 +1610,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方合作", "NFC", "集卡兑换"],
     verified: "official",
     sourceLabel: "支付宝碰一下 3 图 & 图9",
-    sourceUrl: "/reference/halls/5_1H.jpg",
+    sourceUrl: "/reference/halls/5_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "normal",
     defaultDwell: 10,
@@ -1631,7 +1631,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方活动", "集章", "抽奖"],
     verified: "official",
     sourceLabel: "CP33 终宣图11",
-    sourceUrl: "/reference/halls/2_1H.jpg",
+    sourceUrl: "/reference/halls/2_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "normal",
     defaultDwell: 10
@@ -1651,7 +1651,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "必盖", "集章"],
     verified: "official",
     sourceLabel: "CP33 终宣图9 & 4.1H 馆图",
-    sourceUrl: "/reference/halls/4_1H.jpg",
+    sourceUrl: "/reference/halls/4_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "high",
     defaultDwell: 8
@@ -1671,7 +1671,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "寄存"],
     verified: "official",
     sourceLabel: "CP33 终宣图7 & 6.1H 馆图",
-    sourceUrl: "/reference/cp33-facilities-food.jpg",
+    sourceUrl: "/reference/cp33-facilities-food.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 10
@@ -1691,7 +1691,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "更衣室", "COS"],
     verified: "official",
     sourceLabel: "CP33 终宣图7 & 5.1H 馆图",
-    sourceUrl: "/reference/halls/5_1H.jpg",
+    sourceUrl: "/reference/halls/5_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 15
@@ -1711,7 +1711,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "法律咨询"],
     verified: "official",
     sourceLabel: "CP33 参展须知 & 1.1H 馆图",
-    sourceUrl: "/reference/halls/1_1H.jpg",
+    sourceUrl: "/reference/halls/1_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 8
@@ -1731,7 +1731,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "咨询台"],
     verified: "official",
     sourceLabel: "CP33 终宣图7 & 3H 馆图",
-    sourceUrl: "/reference/halls/3_1H.jpg",
+    sourceUrl: "/reference/halls/3_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 6
@@ -1751,7 +1751,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "咨询台"],
     verified: "official",
     sourceLabel: "CP33 终宣图7 & 5.1H 馆图",
-    sourceUrl: "/reference/halls/5_1H.jpg",
+    sourceUrl: "/reference/halls/5_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 6
@@ -1771,7 +1771,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "咨询台"],
     verified: "official",
     sourceLabel: "CP33 终宣图7 & 6.1H 馆图",
-    sourceUrl: "/reference/halls/6_1H.jpg",
+    sourceUrl: "/reference/halls/6_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 6
@@ -1791,7 +1791,7 @@ export const CATALOG: CatalogPoi[] = [
     tags: ["官方服务", "咨询台"],
     verified: "official",
     sourceLabel: "CP33 终宣图7 & 8.1H 馆图",
-    sourceUrl: "/reference/halls/8_1H.jpg",
+    sourceUrl: "/reference/halls/8_1H.webp",
     sourceDate: "2026-12-24",
     defaultPriority: "low",
     defaultDwell: 6

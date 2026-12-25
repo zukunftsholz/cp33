@@ -617,7 +617,7 @@ interface RawBoothBlocksPack {
 
 let boothBlocksPromise: Promise<BoothBlock[]> | null = null;
 
-/** 直接加载经 GPT-6.3-Astra 从 7 张 7728×3699 CPP 官方单馆图提取并清洗的物理摊位占位多边形 */
+/** 直接加载经 GPT-6.3-Astra 从 7 张官方单馆图（原生 4776px 宽；CPP 官网 7728px 版为放大图）提取并清洗的物理摊位占位多边形 */
 export function loadBoothBlocks(): Promise<BoothBlock[]> {
   if (!boothBlocksPromise) {
     boothBlocksPromise = fetch(assetUrl("data/booth_blocks.json"))
@@ -641,12 +641,12 @@ export function loadBoothBlocks(): Promise<BoothBlock[]> {
 
 /** Map official single-hall id to reference jpg path under /reference/halls/ */
 export const OFFICIAL_HALL_IMAGES: Record<string, { label: string; src: string; note: string }> = {
-  all: { label: "全馆总览", src: assetUrl("reference/halls/all-venue.jpg"), note: "终宣全馆总览（含付费区示意与 4↔5 绕行线）" },
-  "1.1H": { label: "1.1H 壹", src: assetUrl("reference/halls/1_1H.jpg"), note: "同人 A–S · 创摊 218 · 独游 57 · 咨询台（法务）" },
-  "2.1H": { label: "2.1H 贰", src: assetUrl("reference/halls/2_1H.jpg"), note: "同人 A–Z/甲–己 · 咨询台（30 章抽奖）· 回收兑徽章" },
-  "3H": { label: "3H 叁", src: assetUrl("reference/halls/3_1H.jpg"), note: "同人 A–Z/甲–己（叁L 含 00 号）· 咨询台" },
-  "4.1H": { label: "4.1H 肆", src: assetUrl("reference/halls/4_1H.jpg"), note: "同人 A–Z/甲–己 + 小高 · CPC01–09 · 集邮兑换点" },
-  "5.1H": { label: "5.1H 伍", src: assetUrl("reference/halls/5_1H.jpg"), note: "企业 CPS/CPB · 票根 CPB87 · 碰一下 CPB73 · 更衣室" },
-  "6.1H": { label: "6.1H 陆", src: assetUrl("reference/halls/6_1H.jpg"), note: "企业 CPS/CPA · 舞台 CPS31 · 寄包处 · 非遗 CPS33" },
-  "8.1H": { label: "8.1H 捌", src: assetUrl("reference/halls/8_1H.jpg"), note: "同人 A–Z/甲–壬 · 动画放映室 CPG01" }
+  all: { label: "全馆总览", src: assetUrl("reference/halls/all-venue.webp"), note: "终宣全馆总览（含付费区示意与 4↔5 绕行线）" },
+  "1.1H": { label: "1.1H 壹", src: assetUrl("reference/halls/1_1H.webp"), note: "同人 A–S · 创摊 218 · 独游 57 · 咨询台（法务）" },
+  "2.1H": { label: "2.1H 贰", src: assetUrl("reference/halls/2_1H.webp"), note: "同人 A–Z/甲–己 · 咨询台（30 章抽奖）· 回收兑徽章" },
+  "3H": { label: "3H 叁", src: assetUrl("reference/halls/3_1H.webp"), note: "同人 A–Z/甲–己（叁L 含 00 号）· 咨询台" },
+  "4.1H": { label: "4.1H 肆", src: assetUrl("reference/halls/4_1H.webp"), note: "同人 A–Z/甲–己 + 小高 · CPC01–09 · 集邮兑换点" },
+  "5.1H": { label: "5.1H 伍", src: assetUrl("reference/halls/5_1H.webp"), note: "企业 CPS/CPB · 票根 CPB87 · 碰一下 CPB73 · 更衣室" },
+  "6.1H": { label: "6.1H 陆", src: assetUrl("reference/halls/6_1H.webp"), note: "企业 CPS/CPA · 舞台 CPS31 · 寄包处 · 非遗 CPS33" },
+  "8.1H": { label: "8.1H 捌", src: assetUrl("reference/halls/8_1H.webp"), note: "同人 A–Z/甲–壬 · 动画放映室 CPG01" }
 };

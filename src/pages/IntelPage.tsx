@@ -529,10 +529,10 @@ export default function IntelPage() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               {(
                 [
-                  { label: "入场路线", src: "reference/cp33-official-entry.jpg" },
-                  { label: "离场路线", src: "reference/cp33-official-exit.jpg" },
-                  { label: "接驳专线", src: "reference/cp33-shuttle.jpg" },
-                  { label: "餐饮与设施", src: "reference/cp33-facilities-food.jpg" }
+                  { label: "入场路线", src: "reference/cp33-official-entry.webp" },
+                  { label: "离场路线", src: "reference/cp33-official-exit.webp" },
+                  { label: "接驳专线", src: "reference/cp33-shuttle.webp" },
+                  { label: "餐饮与设施", src: "reference/cp33-facilities-food.webp" }
                 ] as const
               ).map((img) => (
                 <a
@@ -734,7 +734,7 @@ export default function IntelPage() {
       </section>
 
       <p className="px-1 text-[11px] leading-relaxed text-on-surface-variant/75">
-        循火为非官方工具，已接入 CP33 终宣全部 17 图、CPP 7728×3699 单馆超清图、10,087 社团索引与参展须知（核验于 {EVENT.lastVerified}）。步行耗时与馆内坐标为估算，现场以广播与指引为准。
+        循火为非官方工具，已接入 CP33 终宣全部 17 图、官方单馆图、10,087 社团索引与参展须知（核验于 {EVENT.lastVerified}）。步行耗时与馆内坐标为估算，现场以广播与指引为准。
       </p>
     </div>
   );
