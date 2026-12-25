@@ -115,7 +115,7 @@ export default function IntelPage() {
               </svg>
             </span>
             <div className="min-w-0">
-              <h2 className="text-[14px] font-extrabold text-on-surface">关于作者</h2>
+              <h2 className="text-[14px] font-extrabold text-on-surface">关注 @次世代木头 谢谢喵→</h2>
               <p className="mt-0.5 truncate text-[11.5px] font-medium text-on-surface-variant">
                 Bilibili · 作者主页
               </p>

@@ -231,6 +231,17 @@ export function useApp(): AppContextValue {
   return ctx;
 }
 
+const FIRST_VISIT_KEY = "cp33.first_visit_done.v1";
+
+function isFirstVisit(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(FIRST_VISIT_KEY) !== "1";
+  } catch {
+    return false;
+  }
+}
+
 /* ———————————————————— 初始状态 ———————————————————— */
 
 function readThemePref(): ThemePref {
@@ -1063,16 +1074,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, [showToast]);
 
-  /* UI State — Map-First defaults to "explore" (找摊) beside live full-screen map */
-  const [page, setPageState] = useState<PageId>("explore");
-  const pageRef = useRef<PageId>("explore");
+  /* UI State — First visit defaults to "intel" (情报), subsequent visits default to "explore" (找摊) */
+  const firstVisitRef = useRef<boolean | null>(null);
+  if (firstVisitRef.current === null) firstVisitRef.current = isFirstVisit();
+  const initialPage: PageId = firstVisitRef.current ? "intel" : "explore";
+  const [page, setPageState] = useState<PageId>(initialPage);
+  const pageRef = useRef<PageId>(initialPage);
   const [mapMode, setMapMode] = useState<MapMode>("2d");
   const [officialKey, setOfficialKey] = useState<OfficialMapKey>("all");
   const [selectedHall, setSelectedHallState] = useState<KnownHall | null>(null);
   const [focusedBooth, setFocusedBooth] = useState<FocusedBooth | null>(null);
   const [mapFocusSeq, setMapFocusSeq] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
-  const [sheetSnap, setSheetSnap] = useState<SheetSnap>("peek");
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>(initialPage === "intel" ? "half" : "peek");
+
+  useEffect(() => {
+    if (!firstVisitRef.current) return;
+    try {
+      localStorage.setItem(FIRST_VISIT_KEY, "1");
+    } catch {
+      /* noop */
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
