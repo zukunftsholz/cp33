@@ -81,7 +81,9 @@ import {
   Badge,
   Button,
   IconButton,
+  M3E_MOTION,
   SegmentedControl,
+  SplitButton,
   Switch,
   cn
 } from "../components/ui";
@@ -379,29 +381,65 @@ function HeroCard() {
           </div>
         </div>
 
-        {/* 行 4：单行操作栏 */}
+        {/* 行 4：单行操作栏（M3E SplitButton 主操作 + 次要按钮） */}
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={primaryAction}
-            disabled={optimizing || trip.stops.length === 0}
-            aria-busy={optimizing || undefined}
+          <SplitButton
+            size="sm"
+            variant="hero"
+            className="flex-1"
+            align="left"
+            label={primaryLabel}
+            leadingIcon={<Sparkles className="size-3.5" aria-hidden="true" />}
+            loading={optimizing}
+            disabled={trip.stops.length === 0}
             title={`${ENTRY_CHECKPOINTS[plan.entryChannel].short} · ${exitLabel}`}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#F0C66F] px-3 text-[12.5px] font-extrabold text-[#072238] shadow-[0_8px_18px_-10px_rgba(240,198,111,0.55)] transition-transform duration-200 ease-[var(--ease-spring)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {optimizing ? (
-              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="size-3.5" aria-hidden="true" />
-            )}
-            {primaryLabel}
-          </button>
+            menuAriaLabel="路线优化方式"
+            onClick={primaryAction}
+            items={[
+              {
+                id: "distance",
+                label: "最少步行优先",
+                description: "TSP 优化全场总路程",
+                icon: <Sparkles />,
+                active: trip.orderMode === "distance",
+                onSelect: () => {
+                  setOrderMode("distance");
+                  optimizeNow();
+                }
+              },
+              {
+                id: "priority",
+                label: "必去优先级优先",
+                description: "优先照顾必去与热门点",
+                icon: <Flame />,
+                active: trip.orderMode === "priority",
+                onSelect: () => {
+                  setOrderMode("priority");
+                  optimizeNow();
+                }
+              },
+              {
+                id: "custom",
+                label: "手动自定义顺序",
+                description: "在列表中拖拽排定先后",
+                icon: <ListFilter />,
+                active: trip.orderMode === "custom",
+                onSelect: () => setOrderMode("custom")
+              },
+              {
+                id: "add",
+                label: "添加自定义地点",
+                icon: <Plus />,
+                onSelect: openAdd
+              }
+            ]}
+          />
           <button
             type="button"
             onClick={openShare}
             aria-label="分享路书"
             title="分享路书"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-sky-300/12 px-2.5 text-[12px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30 transition-colors hover:bg-sky-300/20 active:scale-95 dark:bg-[#000000]"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-sky-300/12 px-2.5 text-[12px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30 hover:bg-sky-300/20 active:scale-[0.95] dark:bg-[#000000]"
           >
             <Share2 className="size-3.5" aria-hidden="true" />
             分享
@@ -409,7 +447,7 @@ function HeroCard() {
           <button
             type="button"
             onClick={() => setPage("explore")}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 transition-colors hover:bg-white/10 hover:text-white"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
           >
             <Compass className="size-3.5" aria-hidden="true" />
             找摊
@@ -417,7 +455,7 @@ function HeroCard() {
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 transition-colors hover:bg-white/10 hover:text-white"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             加点
@@ -455,37 +493,64 @@ function StopMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    const focusTimer = window.setTimeout(() => {
+      const first = ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+      first?.focus({ preventScroll: true });
+    }, 30);
     const onDoc = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", onDoc);
     document.addEventListener("keydown", onKey);
     return () => {
+      window.clearTimeout(focusTimer);
       document.removeEventListener("pointerdown", onDoc);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
+  function onMenuKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
+    );
+    if (items.length === 0) return;
+    e.preventDefault();
+    const cur = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown") items[(cur + 1) % items.length].focus();
+    if (e.key === "ArrowUp") items[(cur - 1 + items.length) % items.length].focus();
+    if (e.key === "Home") items[0].focus();
+    if (e.key === "End") items[items.length - 1].focus();
+  }
+
   function run(fn: () => void) {
     setOpen(false);
+    triggerRef.current?.focus();
     fn();
   }
 
   const itemClass =
-    "state-layer flex h-10 w-full items-center gap-2.5 rounded-[14px] px-3 text-left text-[13px] font-semibold text-on-surface disabled:opacity-35";
+    "state-layer m3e-shape-morph flex h-10 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[13px] font-semibold text-on-surface active:rounded-[8px] disabled:opacity-35";
 
   return (
     <div className="relative" ref={ref}>
       <IconButton
+        ref={triggerRef}
         label={`「${stop.name}」的更多操作`}
         variant="ghost"
         size="sm"
+        selected={open}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => {
@@ -500,10 +565,11 @@ function StopMenu({
           <motion.div
             role="menu"
             aria-label={`「${stop.name}」操作`}
-            initial={{ opacity: 0, scale: 0.94, y: -4 }}
+            onKeyDown={onMenuKeyDown}
+            initial={{ opacity: 0, scale: 0.92, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: -4 }}
-            transition={{ type: "spring", stiffness: 480, damping: 34, mass: 0.7 }}
+            exit={{ opacity: 0, scale: 0.95, y: -4 }}
+            transition={M3E_MOTION.fastSpatial}
             className="absolute right-0 top-10 z-40 w-44 origin-top-right rounded-[20px] bg-surface-lowest p-1.5 shadow-lift hairline"
           >
             <button type="button" role="menuitem" className={itemClass} onClick={() => run(onEdit)}>
@@ -591,7 +657,7 @@ function StopCardBody({
     <div className={cn("flex gap-2.5 sm:gap-3", unplaced && "opacity-95")}>
       <div className="flex w-8 shrink-0 flex-col items-center">
         {item ? (
-          <div className="grid size-8 place-items-center rounded-full bg-primary font-display text-[13px] font-extrabold text-on-primary shadow-[0_8px_16px_-8px_rgb(185_56_5/0.65)]">
+          <div className="grid size-8 place-items-center rounded-full bg-primary font-display text-[13px] font-extrabold text-on-primary shadow-[0_8px_16px_-8px_color-mix(in_oklab,var(--md-primary)_62%,transparent)]">
             {item.order}
           </div>
         ) : (

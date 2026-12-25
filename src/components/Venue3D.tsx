@@ -356,17 +356,21 @@ export default function Venue3D(options: Venue3DProps) {
       </Canvas>
       {view && <MapLabels {...options} view={view} spatial plan={plan} />}
       <div
+        role="group"
+        aria-label="沙盘视图切换"
         style={{
           left: (options.insetLeft ?? 0) + 12,
           top: options.insetTop ?? 12
         }}
-        className="pointer-events-auto absolute z-20 flex gap-1 rounded-full bg-surface-lowest/95 p-1 text-[11.5px] font-extrabold shadow-medium ring-1 ring-outline-variant/65 backdrop-blur-xl"
+        className="pointer-events-auto absolute z-20 flex gap-[2px] rounded-full bg-surface-lowest/95 p-1 text-[11.5px] font-extrabold shadow-medium ring-1 ring-outline-variant/65 backdrop-blur-xl"
       >
         <button
           type="button"
           aria-pressed={cut}
+          data-pos="first"
+          data-selected={cut ? "true" : "false"}
           onClick={() => setCut((v) => !v)}
-          className="state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-on-surface aria-pressed:bg-primary aria-pressed:text-on-primary"
+          className="state-layer m3e-connected-btn inline-flex h-8 items-center gap-1 px-3 text-on-surface aria-pressed:bg-primary aria-pressed:text-on-primary"
         >
           <Layers className="size-3.5" />
           {cut ? "合盖" : "揭盖"}
@@ -374,28 +378,47 @@ export default function Venue3D(options: Venue3DProps) {
         <button
           type="button"
           aria-pressed={spin}
+          data-pos="last"
+          data-selected={spin ? "true" : "false"}
           onClick={() => setSpin((v) => !v)}
-          className="state-layer inline-flex h-8 items-center gap-1 rounded-full px-3 text-on-surface-variant aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container"
+          className="state-layer m3e-connected-btn inline-flex h-8 items-center gap-1 px-3 text-on-surface-variant aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container"
         >
           <RotateCw className="size-3.5" />
           {spin ? "停转" : "旋转"}
         </button>
       </div>
       <div
+        role="group"
+        aria-label="沙盘缩放控制"
         style={{ bottom: (options.insetBottom ?? 0) + 12 }}
-        className="absolute right-3 z-20 flex flex-col items-center gap-1 rounded-full bg-surface-lowest/95 p-1 shadow-soft ring-1 ring-outline-variant/65"
+        className="absolute right-3 z-20 flex flex-col items-center gap-[2px] rounded-[24px] bg-surface-lowest/95 p-1 shadow-medium ring-1 ring-outline-variant/65"
       >
-        <IconButton label="放大沙盘" variant="ghost" size="sm" className="size-11 lg:size-9" onClick={() => zoom(1.5)}>
+        <IconButton
+          label="放大沙盘"
+          variant="ghost"
+          size="sm"
+          shape="square"
+          className="size-11 rounded-t-full rounded-b-[8px] lg:size-9"
+          onClick={() => zoom(1.5)}
+        >
           <Plus />
         </IconButton>
-        <IconButton label="缩小沙盘" variant="ghost" size="sm" className="size-11 lg:size-9" onClick={() => zoom(1 / 1.5)}>
+        <IconButton
+          label="缩小沙盘"
+          variant="ghost"
+          size="sm"
+          shape="square"
+          className="size-11 rounded-[8px] lg:size-9"
+          onClick={() => zoom(1 / 1.5)}
+        >
           <Minus />
         </IconButton>
         <IconButton
           label="重置 3D 视角"
           variant="ghost"
           size="sm"
-          className="size-11 lg:size-9"
+          shape="square"
+          className="size-11 rounded-t-[8px] rounded-b-full lg:size-9"
           onClick={() => {
             setSpin(false);
             setReset((n) => n + 1);

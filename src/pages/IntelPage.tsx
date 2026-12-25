@@ -681,8 +681,8 @@ export default function IntelPage() {
           <Button
             size="sm"
             variant="tonal"
-            disabled={refreshing}
-            leadingIcon={<RefreshCw className={cn(refreshing && "animate-spin")} />}
+            loading={refreshing}
+            leadingIcon={<RefreshCw />}
             onClick={() => void handleRefresh()}
           >
             {refreshing ? "刷新中…" : "立即刷新数据"}
@@ -716,16 +716,16 @@ export default function IntelPage() {
             <div className="min-w-0">
               <h2 className="text-[14px] font-extrabold text-on-surface">关于作者</h2>
               <p className="mt-0.5 truncate text-[11.5px] font-medium text-on-surface-variant">
-                Bilibili · UID <span className="tabular font-bold text-on-surface">262859</span>
+                Bilibili · 作者主页
               </p>
             </div>
           </div>
           <a
-            href="https://space.bilibili.com/262859"
+            href="https://b.mutou.dev"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="前往 Bilibili 关注作者（UID 262859）"
-            className="state-layer inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FB7299] px-4 text-[12.5px] font-extrabold text-white shadow-soft transition-transform active:scale-95 hover:opacity-92"
+            aria-label="前往 Bilibili 关注作者"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FB7299] px-4 text-[12.5px] font-extrabold text-white shadow-soft active:scale-[0.96] hover:opacity-92"
           >
             关注 B 站
             <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />

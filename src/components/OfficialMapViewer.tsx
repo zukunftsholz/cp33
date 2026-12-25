@@ -139,12 +139,17 @@ export function OfficialMapViewer({
           }}
           className="max-h-full max-w-full select-none object-contain transition-transform duration-75"
         />
-        <div className="pointer-events-auto absolute bottom-3 right-3 flex flex-col gap-1 rounded-[22px] bg-surface-lowest/92 p-1 shadow-medium backdrop-blur">
+        <div
+          role="group"
+          aria-label="馆图缩放控制"
+          className="pointer-events-auto absolute bottom-3 right-3 flex flex-col gap-[2px] rounded-[24px] bg-surface-lowest/92 p-1 shadow-medium ring-1 ring-outline-variant/60 backdrop-blur"
+        >
           <IconButton
             size="sm"
             variant="ghost"
+            shape="square"
             label="放大"
-            className="size-11 lg:size-9"
+            className="size-11 rounded-t-full rounded-b-[8px] lg:size-9"
             onClick={() => setZoom((z) => Math.min(6, +(z * 1.35).toFixed(2)))}
           >
             <Plus className="size-4" />
@@ -152,8 +157,9 @@ export function OfficialMapViewer({
           <IconButton
             size="sm"
             variant="ghost"
+            shape="square"
             label="缩小"
-            className="size-11 lg:size-9"
+            className="size-11 rounded-[8px] lg:size-9"
             onClick={() =>
               setZoom((z) => {
                 const nz = Math.max(1, +(z / 1.35).toFixed(2));
@@ -167,8 +173,9 @@ export function OfficialMapViewer({
           <IconButton
             size="sm"
             variant="ghost"
+            shape="square"
             label="复位"
-            className="size-11 lg:size-9"
+            className="size-11 rounded-t-[8px] rounded-b-full lg:size-9"
             onClick={() => {
               setZoom(1);
               setPan({ x: 0, y: 0 });

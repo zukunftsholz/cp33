@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, CircleAlert, Info, X } from "lucide-react";
-import { IconButton, cn, useMediaQuery } from "./ui";
+import { IconButton, M3E_MOTION, cn, useMediaQuery } from "./ui";
 
 export type SheetSize = "sm" | "md" | "lg" | "xl";
 
@@ -130,7 +130,7 @@ export function Sheet({
             transition={
               reduceMotion
                 ? { duration: 0.01 }
-                : { type: "spring", stiffness: 420, damping: 36, mass: 0.85, opacity: { duration: 0.2 } }
+                : { ...M3E_MOTION.defaultSpatial, opacity: M3E_MOTION.fastEffects }
             }
           >
             <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
@@ -222,7 +222,7 @@ export function Snackbar({ toast, onDismiss }: { toast: ToastData | null; onDism
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 460, damping: 34, mass: 0.75 }}
+            transition={{ ...M3E_MOTION.fastSpatial, opacity: M3E_MOTION.fastEffects }}
             className="pointer-events-auto flex max-w-[min(94vw,620px)] items-center gap-3 rounded-[20px] bg-inverse-surface py-2.5 pl-4 pr-2.5 text-inverse-on-surface shadow-lift"
           >
             <Icon className="size-[18px] shrink-0 opacity-85" aria-hidden="true" />

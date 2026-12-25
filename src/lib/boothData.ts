@@ -173,37 +173,30 @@ export function suggestedTourDwell(boothCount: number): number {
   return 15;
 }
 
-/** Dynamically aggregate all ~600 real zones & streets from circles.json for 巡礼计划 */
+/** Dynamically aggregate all real zones & streets from circles.json keyed by (hall, zone) for 巡礼计划 */
 export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
   const buckets = new Map<
     string,
     {
-      halls: Map<string, number>;
-      rows: Array<{ p: string; h: KnownHall | "TBD"; u: number; v: number; f: number; gx?: number; gy?: number }>;
+      name: string;
+      hall: KnownHall | "TBD";
+      rows: Array<{ p: string; u: number; v: number; f: number; gx?: number; gy?: number }>;
     }
   >();
   for (const [pos, , zone, hall, flags, u, v, , gx, gy] of items) {
     const z = zone?.trim();
     if (!z) continue;
-    let b = buckets.get(z);
+    const key = `${hall}::${z}`;
+    let b = buckets.get(key);
     if (!b) {
-      b = { halls: new Map(), rows: [] };
-      buckets.set(z, b);
+      b = { name: z, hall, rows: [] };
+      buckets.set(key, b);
     }
-    b.halls.set(hall, (b.halls.get(hall) ?? 0) + 1);
-    b.rows.push({ p: pos, h: hall, u, v, f: flags, gx, gy });
+    b.rows.push({ p: pos, u, v, f: flags, gx, gy });
   }
   const tours: ZoneTour[] = [];
-  for (const [name, b] of buckets) {
-    let topHall: KnownHall | "TBD" = "TBD";
-    let topCnt = -1;
-    for (const [h, cnt] of b.halls) {
-      if (cnt > topCnt) {
-        topCnt = cnt;
-        topHall = h as KnownHall | "TBD";
-      }
-    }
-    const hRows = b.rows.filter((r) => r.h === topHall);
+  for (const [, b] of buckets) {
+    const hRows = b.rows;
     const avgU = +(hRows.reduce((s, r) => s + r.u, 0) / hRows.length).toFixed(3);
     const avgV = +(hRows.reduce((s, r) => s + r.v, 0) / hRows.length).toFixed(3);
     const gRows = hRows.filter((r) => typeof r.gx === "number" && typeof r.gy === "number");
@@ -211,18 +204,18 @@ export function buildZoneTours(items: CircleRow[]): ZoneTour[] {
     const avgGy = gRows.length ? +(gRows.reduce((s, r) => s + r.gy!, 0) / gRows.length).toFixed(1) : undefined;
     const sortedPos = hRows.map((r) => r.p).sort((a, c) => a.localeCompare(c, "zh-CN"));
     const span = sortedPos.length > 1 ? `${sortedPos[0]}–${sortedPos[sortedPos.length - 1]}` : sortedPos[0] ?? "";
-    const stampCount = b.rows.filter((r) => (r.f & FLAG_STAMP) !== 0).length;
-    const alipayCount = b.rows.filter((r) => (r.f & FLAG_ALIPAY) !== 0).length;
+    const stampCount = hRows.filter((r) => (r.f & FLAG_STAMP) !== 0).length;
+    const alipayCount = hRows.filter((r) => (r.f & FLAG_ALIPAY) !== 0).length;
     tours.push({
-      name,
-      hall: topHall,
-      boothCount: b.rows.length,
+      name: b.name,
+      hall: b.hall,
+      boothCount: hRows.length,
       span,
       u: avgU,
       v: avgV,
       gx: avgGx,
       gy: avgGy,
-      suggestedDwellMin: suggestedTourDwell(b.rows.length),
+      suggestedDwellMin: suggestedTourDwell(hRows.length),
       stampCount,
       alipayCount
     });
@@ -255,7 +248,38 @@ const ZONE_CLUSTER_DIST = 22;
 const ZONE_HULL_PAD = 1.65;
 const ZONE_TONE_COUNT = 8;
 
-/** Normalize raw zone labels into primary zone names: strips CP33- special-project prefixes and trailing 特别企划 */
+/** Canonical alias table resolving verified same-hall split variants into one primary zone */
+export const PRIMARY_ZONE_ALIASES: Readonly<Record<string, string>> = {
+  // 1.1H Fig-10 synthetic labels & variants
+  "创作者特别展区": "创摊",
+  "开发者创摊": "独立游戏",
+  "独立游戏展位": "独立游戏",
+  "独立游戏特别展区": "独立游戏",
+  "国漫二创专区": "国漫二创",
+  "女神异闻录5【秀尽学園高校】": "女神异闻录5",
+  // 2.1H variants
+  "Re:0从零开始的异世界生活": "Re:0",
+  "灌篮": "灌篮高手",
+  "金牌得主medalist": "金牌得主",
+  "海外乙女向作品": "海外乙女",
+  // 3H variants
+  "三国专区": "三国",
+  "盗墓笔记专区": "盗墓笔记",
+  "剑网3 大唐街区": "剑网3",
+  "乐元素ES": "ES",
+  "DRB中王区韻踏闘技賽": "DRB",
+  // 4.1H variants
+  "王者荣耀(游戏角色二创专区)": "王者荣耀",
+  "英雄联盟(游戏角色二创专区)": "英雄联盟",
+  "DMC鬼泣": "DMC",
+  "transformers变形金刚": "TF",
+  // 8.1H variants
+  "变身！特摄专区": "特摄",
+  "世界计划【啤酒烧烤一条街】": "世界计划",
+  "泛VOCALOID合成音声专区": "泛Vocaloid"
+};
+
+/** Normalize raw zone labels into primary zone names: strips CP33- special-project prefixes, trailing 特别企划, and verified aliases */
 export function normalizePrimaryZone(zone: string | null | undefined): string {
   const raw = (zone ?? "").trim();
   if (!raw) return "";
@@ -264,6 +288,7 @@ export function normalizePrimaryZone(zone: string | null | undefined): string {
   if (raw !== stripped) {
     primary = primary.replace(/特别企划$/, "").trim();
   }
+  primary = PRIMARY_ZONE_ALIASES[primary] ?? primary;
   if (!primary || primary === "未分区") return "";
   return primary;
 }

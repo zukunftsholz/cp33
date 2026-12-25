@@ -122,7 +122,7 @@ function CheckRow({
           className={cn(
             "mt-0.5 grid size-6 shrink-0 place-items-center rounded-[8px] transition-all duration-200 ease-[var(--ease-spring)]",
             checked
-              ? "bg-primary text-on-primary shadow-[0_6px_12px_-6px_rgb(185_56_5/0.7)]"
+              ? "bg-primary text-on-primary shadow-[0_6px_12px_-6px_color-mix(in_oklab,var(--md-primary)_62%,transparent)]"
               : "bg-surface-lowest shadow-[inset_0_0_0_2px_var(--md-outline)] group-hover:shadow-[inset_0_0_0_2px_var(--md-primary)]"
           )}
         >

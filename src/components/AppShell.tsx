@@ -322,7 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={openAdd}
           aria-label="添加自定义地点"
-          className="no-print state-layer fixed bottom-[calc(86px+env(safe-area-inset-bottom))] right-4 z-50 inline-flex h-14 items-center justify-center gap-2 rounded-[22px] bg-primary px-4 text-on-primary shadow-[0_16px_30px_-10px_rgb(185_56_5/0.7)] transition-transform duration-200 ease-[var(--ease-spring)] active:scale-95 lg:hidden"
+          className="no-print state-layer m3e-shape-morph m3e-morph-lg fixed bottom-[calc(86px+env(safe-area-inset-bottom))] right-4 z-50 inline-flex h-14 items-center justify-center gap-2 rounded-[16px] bg-primary px-4 text-on-primary shadow-[0_14px_28px_-10px_color-mix(in_oklab,var(--md-primary)_62%,transparent)] active:scale-[0.95] lg:hidden"
         >
           <Plus className="size-6" aria-hidden="true" />
           <span className="text-[13.5px] font-extrabold">添加</span>
@@ -335,7 +335,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={openAdd}
           aria-label="添加自定义地点"
-          className="no-print state-layer fixed bottom-7 right-7 z-40 hidden h-14 items-center justify-center gap-2 rounded-[22px] bg-primary px-5 text-on-primary shadow-[0_18px_34px_-12px_rgb(185_56_5/0.7)] transition-transform duration-200 ease-[var(--ease-spring)] hover:-translate-y-0.5 active:scale-95 lg:inline-flex"
+          className="no-print state-layer m3e-shape-morph m3e-morph-lg fixed bottom-7 right-7 z-40 hidden h-14 items-center justify-center gap-2 rounded-[16px] bg-primary px-5 text-on-primary shadow-[0_16px_32px_-12px_color-mix(in_oklab,var(--md-primary)_62%,transparent)] hover:-translate-y-0.5 hover:rounded-[24px] active:scale-[0.95] lg:inline-flex"
         >
           <Plus className="size-5" aria-hidden="true" />
           <span className="text-[14px] font-extrabold">添加地点</span>

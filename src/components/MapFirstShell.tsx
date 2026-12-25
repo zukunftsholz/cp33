@@ -48,7 +48,7 @@ import type { KnownHall, PageId, Stop } from "../types";
 import { CampusMap2D } from "./MapView";
 import { OfficialMapViewer, type OfficialMapKey } from "./OfficialMapViewer";
 import { BrandMark } from "./Brand";
-import { Badge, Button, IconButton, cn } from "./ui";
+import { Badge, Button, ButtonGroup, ExpressiveLoadingIndicator, IconButton, SplitButton, cn } from "./ui";
 import { HallChip } from "./meta";
 
 const Venue3D = lazy(() => import("./Venue3D"));
@@ -100,10 +100,10 @@ function LayerPill({ active, onClick, children }: { active: boolean; onClick: ()
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] lg:after:hidden",
+        "state-layer m3e-shape-morph m3e-morph-xs relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[12px] font-bold after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] active:scale-[0.95] lg:after:hidden",
         active
-          ? "bg-secondary-container text-on-secondary-container shadow-soft"
-          : "bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
+          ? "rounded-[10px] bg-secondary-container text-on-secondary-container shadow-soft"
+          : "rounded-full bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
       )}
     >
       {active && <Check className="size-3 shrink-0" strokeWidth={3.2} aria-hidden="true" />}
@@ -398,7 +398,8 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
       openEditStop(focusedInTrip.uid);
       return;
     }
-    const zoneTag = normalizePrimaryZone(focusedBooth.zone);
+    const isSummaryZone = /^\d+\s*摊/.test((focusedBooth.zone ?? "").trim());
+    const zoneTag = isSummaryZone ? "" : normalizePrimaryZone(focusedBooth.zone);
     addCustomStop({
       name: `${focusedBooth.name}${zoneTag ? ` · ${zoneTag}` : ""}`.slice(0, 60),
       category: focusedBooth.category,
@@ -410,7 +411,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
       gy: focusedBooth.gy,
       sourceLabel: focusedBooth.sourceLabel ?? "CP33 终宣全量数据",
       desc: [
-        focusedBooth.zone ? `专区/街道：${focusedBooth.zone}` : "",
+        focusedBooth.zone ? (isSummaryZone ? focusedBooth.zone : `专区/街道：${focusedBooth.zone}`) : "",
         focusedBooth.stampCond ? `集章：${focusedBooth.stampCond}` : "",
         focusedBooth.stampPrize ? `奖品：${focusedBooth.stampPrize}` : "",
         focusedBooth.alipay ? "支付宝碰一下打卡点" : ""
@@ -606,34 +607,19 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
       {/* ———— 桌面端：右上角悬浮模式切换 + 实时路线摘要胶囊 ———— */}
       <div className="pointer-events-none fixed right-3 top-3 z-20 hidden flex-col items-end gap-2 lg:flex">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-surface-lowest/92 p-1 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
-          {(
-            [
-              { id: "2d", label: "2D 平面", icon: MapIcon, disabled: false },
-              { id: "3d", label: "3D 沙盘", icon: Box, disabled: !supports3D },
-              { id: "official", label: "官方馆图", icon: ImageIcon, disabled: false }
-            ] as const
-          ).map((m) => {
-            const active = mapMode === m.id;
-            const Icon = m.icon;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                disabled={m.disabled}
-                aria-pressed={active}
-                onClick={() => setMapMode(m.id)}
-                className={cn(
-                  "state-layer inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold transition-colors disabled:opacity-40",
-                  active
-                    ? "bg-primary text-on-primary shadow-soft"
-                    : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
-                )}
-              >
-                <Icon className="size-3.5" aria-hidden="true" />
-                {m.label}
-              </button>
-            );
-          })}
+          <ButtonGroup
+            variant="connected"
+            size="xs"
+            tone="primary"
+            ariaLabel="地图视图模式"
+            value={mapMode}
+            onChange={(m) => setMapMode(m)}
+            options={[
+              { value: "2d", label: "2D 平面", icon: <MapIcon className="size-3.5" aria-hidden="true" /> },
+              { value: "3d", label: "3D 沙盘", icon: <Box className="size-3.5" aria-hidden="true" />, disabled: !supports3D },
+              { value: "official", label: "官方馆图", icon: <ImageIcon className="size-3.5" aria-hidden="true" /> }
+            ]}
+          />
           <span className="mx-0.5 h-5 w-px bg-outline-variant/70" aria-hidden="true" />
           <a
             href={ALLCPP_WISHLIST_URL}
@@ -641,17 +627,16 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             rel="noopener noreferrer"
             aria-label="打开无差别同人站心愿单"
             title="AllCPP 心愿单"
-            className="state-layer inline-flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-primary"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-primary active:scale-[0.92]"
           >
             <Heart className="size-4" aria-hidden="true" />
           </a>
           <IconButton
             size="sm"
-            variant={userGeo.enabled ? "tonal" : "ghost"}
+            variant="ghost"
+            selected={userGeo.enabled}
             label={userGeo.enabled ? "关闭实时定位" : "开启实时定位"}
-            aria-pressed={userGeo.enabled}
             onClick={toggleUserGeo}
-            className={cn(userGeo.enabled && "text-primary")}
           >
             <Crosshair className={cn("size-4", userGeo.status === "locating" && "animate-pulse")} />
           </IconButton>
@@ -662,11 +647,12 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             disabled={refreshingData}
             onClick={() => void handleManualRefresh()}
           >
-            <RefreshCw className={cn("size-4", refreshingData && "animate-spin")} />
+            {refreshingData ? <ExpressiveLoadingIndicator size={16} label="刷新数据中" /> : <RefreshCw className="size-4" />}
           </IconButton>
           <IconButton
             size="sm"
             variant="ghost"
+            selected={resolvedTheme === "dark"}
             label={resolvedTheme === "dark" ? "切换浅色" : "切换深色"}
             onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
           >
@@ -677,12 +663,12 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </IconButton>
         </div>
 
-        {/* 悬浮实时路线胶囊（一键切通道 / 重排 / 打开行程） */}
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface-lowest/94 px-3 py-1.5 text-[11.5px] font-bold text-on-surface shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/65">
+        {/* 悬浮实时路线胶囊（一键切通道 / M3E SplitButton 重排 / 打开行程） */}
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface-lowest/94 py-1 pl-3 pr-1 text-[11.5px] font-bold text-on-surface shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/65">
           <button
             type="button"
             onClick={() => openDrawerTab("plan")}
-            className="inline-flex items-center gap-1.5 hover:opacity-80"
+            className="state-layer m3e-shape-morph inline-flex items-center gap-1.5 rounded-full px-1 py-0.5 hover:opacity-85"
           >
             <Route className="size-3.5 text-primary" aria-hidden="true" />
             <span className="tabular font-extrabold">{plan.scheduled.length} 站</span>
@@ -711,18 +697,60 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 setCoser(false);
               }
             }}
-            className="rounded-full bg-secondary-container px-2 py-0.5 text-[10.5px] font-extrabold text-on-secondary-container hover:opacity-90"
+            className="state-layer m3e-shape-morph m3e-morph-xs rounded-full bg-secondary-container px-2.5 py-1 text-[11px] font-extrabold text-on-secondary-container active:scale-[0.95]"
           >
             {channelLabel}
           </button>
-          <button
-            type="button"
+          <SplitButton
+            size="xs"
+            variant="filled"
+            label="重排"
+            leadingIcon={<Sparkles className="size-3" aria-hidden="true" />}
             title="按最少步行重排路线"
+            menuAriaLabel="路线排序方式"
             onClick={() => (trip.orderMode === "custom" ? setOrderMode("distance") : optimizeNow())}
-            className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10.5px] font-extrabold text-on-primary hover:opacity-90"
-          >
-            <Sparkles className="size-2.5" aria-hidden="true" /> 重排
-          </button>
+            items={[
+              {
+                id: "distance",
+                label: "最少步行优先",
+                description: "TSP 优化全场总路程",
+                icon: <Sparkles />,
+                active: trip.orderMode === "distance",
+                onSelect: () => {
+                  setOrderMode("distance");
+                  optimizeNow();
+                }
+              },
+              {
+                id: "priority",
+                label: "必去优先级优先",
+                description: "先冲必去再顾顺路",
+                icon: <Flame />,
+                active: trip.orderMode === "priority",
+                onSelect: () => {
+                  setOrderMode("priority");
+                  optimizeNow();
+                }
+              },
+              {
+                id: "custom",
+                label: "手动自定义顺序",
+                description: "在行程中自由拖拽排序",
+                icon: <Route />,
+                active: trip.orderMode === "custom",
+                onSelect: () => {
+                  setOrderMode("custom");
+                  openDrawerTab("plan");
+                }
+              },
+              {
+                id: "share",
+                label: "分享路书",
+                icon: <Share2 />,
+                onSelect: openShare
+              }
+            ]}
+          />
         </div>
       </div>
 
@@ -816,7 +844,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   onClick={() => setPage(t.id)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "state-layer inline-flex h-8 items-center justify-center gap-1 rounded-full text-[12px] font-extrabold transition-colors",
+                    "state-layer m3e-shape-morph m3e-morph-xs inline-flex h-8 items-center justify-center gap-1 rounded-full text-[12px] font-extrabold active:scale-[0.95]",
                     active
                       ? "bg-surface-lowest text-primary shadow-soft"
                       : "text-on-surface-variant hover:text-on-surface"
@@ -1069,11 +1097,12 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
               disabled={refreshingData}
               onClick={() => void handleManualRefresh()}
             >
-              <RefreshCw className={cn("size-4", refreshingData && "animate-spin")} />
+              {refreshingData ? <ExpressiveLoadingIndicator size={18} label="刷新数据中" /> : <RefreshCw className="size-4" />}
             </IconButton>
             <IconButton
               size="md"
               variant="ghost"
+              selected={resolvedTheme === "dark"}
               label={resolvedTheme === "dark" ? "切换浅色" : "切换深色"}
               onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
             >
@@ -1083,28 +1112,21 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="pointer-events-auto flex flex-col items-start gap-1.5">
-          <div className="flex shrink-0 items-center gap-1 rounded-full bg-surface-lowest/94 p-0.5 shadow-soft backdrop-blur-xl ring-1 ring-outline-variant/55">
-            {(
-              [
-                { id: "2d", label: "2D" },
-                { id: "3d", label: "3D" },
-                { id: "official", label: "官方馆图" }
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                disabled={m.id === "3d" && !supports3D}
-                aria-pressed={mapMode === m.id}
-                onClick={() => handleMobileMapMode(m.id)}
-                className={cn(
-                  "relative h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-extrabold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] disabled:opacity-35",
-                  mapMode === m.id ? "bg-primary text-on-primary" : "text-on-surface-variant"
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
+          <div className="flex shrink-0 items-center rounded-full bg-surface-lowest/94 p-0.5 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/55">
+            <ButtonGroup
+              variant="connected"
+              size="xs"
+              tone="primary"
+              ariaLabel="移动端地图视图模式"
+              showIconsOnMobile={false}
+              value={mapMode}
+              onChange={(m) => handleMobileMapMode(m)}
+              options={[
+                { value: "2d", label: "2D" },
+                { value: "3d", label: "3D", disabled: !supports3D },
+                { value: "official", label: "官方馆图" }
+              ]}
+            />
           </div>
 
           {mapMode !== "official" && (
@@ -1190,7 +1212,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "state-layer inline-flex h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[12.5px] font-extrabold transition-colors",
+                    "state-layer m3e-shape-morph m3e-morph-sm inline-flex h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[12.5px] font-extrabold active:scale-[0.95]",
                     active ? "bg-surface-lowest text-primary shadow-soft" : "text-on-surface-variant"
                   )}
                 >

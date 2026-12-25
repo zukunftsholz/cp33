@@ -255,15 +255,31 @@ export function CampusMap2D({
       >
         <MapSvg {...props} view={view} />
       </div>
-      <div className={cn("absolute bottom-3 right-3 flex flex-col items-center gap-1 rounded-full bg-surface-lowest/95 p-1 shadow-soft", controlsClassName)}>
-        <IconButton label="放大地图" variant="ghost" size="sm" className="size-11 lg:size-9" disabled={view.zoom >= 24} onClick={() => zoom(1.5)}>
+      <div
+        role="group"
+        aria-label="地图缩放控制"
+        className={cn(
+          "absolute bottom-3 right-3 flex flex-col items-center gap-[2px] rounded-[24px] bg-surface-lowest/95 p-1 shadow-medium ring-1 ring-outline-variant/60",
+          controlsClassName
+        )}
+      >
+        <IconButton
+          label="放大地图"
+          variant="ghost"
+          size="sm"
+          shape="square"
+          className="size-11 rounded-t-full rounded-b-[8px] lg:size-9"
+          disabled={view.zoom >= 24}
+          onClick={() => zoom(1.5)}
+        >
           <Plus />
         </IconButton>
         <IconButton
           label="缩小地图"
           variant="ghost"
           size="sm"
-          className="size-11 lg:size-9"
+          shape="square"
+          className="size-11 rounded-[8px] lg:size-9"
           disabled={view.zoom <= 1}
           onClick={() => zoom(1 / 1.5)}
         >
@@ -273,7 +289,8 @@ export function CampusMap2D({
           label="重置地图"
           variant="ghost"
           size="sm"
-          className="size-11 lg:size-9"
+          shape="square"
+          className="size-11 rounded-t-[8px] rounded-b-full lg:size-9"
           onClick={() => {
             const el = panel.current;
             if (!el) return;
