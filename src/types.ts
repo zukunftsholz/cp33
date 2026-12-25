@@ -143,6 +143,8 @@ export interface TripState {
   exitMode: ExitMode;
   /** 到达交通方式（头，默认 metro） */
   arrivalMode?: ArrivalMode;
+  /** 到达落客点 / 地铁出口时间（分钟，Asia/Shanghai；不早于 06:00，地铁按首班到站时间；缺省为按票种开馆时间） */
+  arrivalMin?: number;
   /** 离场交通方式（尾，默认 metro；wander 表示闲逛至 17:00 自然闭馆） */
   departureMode?: DepartureMode;
   /** 离场目标方位（可选，默认同 origin） */
@@ -223,6 +225,12 @@ export interface RoutePlan {
   totalDwellMin: number;
   totalWaitMin: number;
   entryBufferMin: number;
+  /** 有效到场时间（落客点 / 地铁出站，分钟） */
+  arrivalMin: number;
+  /** 开馆前提前候场排队分钟数（未到开闸时间时 > 0） */
+  preGateWaitMin: number;
+  /** 当前到达方式 / 起点允许的最早到场时间（分钟） */
+  earliestArrivalMin: number;
   finishMin: number | null;
   returnMin: number | null;
   departHubMin: number;

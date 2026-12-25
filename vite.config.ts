@@ -4,9 +4,27 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json" with { type: "json" };
 
+const processEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const IS_TOY = processEnv?.BUILD_TARGET === "toy";
 const APP_VERSION = pkg.version;
-const BUILD_ID = `${APP_VERSION}-${(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.GITHUB_SHA?.slice(0, 7) ?? Date.now().toString(36)}`;
+const BUILD_ID = `${APP_VERSION}-${processEnv?.GITHUB_SHA?.slice(0, 7) ?? Date.now().toString(36)}`;
 const BUILT_AT = new Date().toISOString();
+
+function stubPwaRegisterPlugin(): Plugin {
+  const virtualId = "virtual:pwa-register";
+  const resolvedId = "\0" + virtualId;
+  return {
+    name: "cp33-stub-pwa-register",
+    resolveId(id) {
+      if (id === virtualId) return resolvedId;
+      return undefined;
+    },
+    load(id) {
+      if (id === resolvedId) return "export function registerSW() { return () => Promise.resolve(); }";
+      return undefined;
+    }
+  };
+}
 
 function emitVersionManifestPlugin(): Plugin {
   const payload = JSON.stringify({ version: APP_VERSION, buildId: BUILD_ID, builtAt: BUILT_AT });
@@ -40,7 +58,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     emitVersionManifestPlugin(),
-    VitePWA({
+    ...(IS_TOY
+      ? [stubPwaRegisterPlugin()]
+      : [
+          VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
       includeAssets: ["favicon.svg", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"],
@@ -94,8 +115,10 @@ export default defineConfig({
         skipWaiting: true
       }
     })
+        ])
   ],
   build: {
+    outDir: IS_TOY ? "dist-toy" : "dist",
     chunkSizeWarningLimit: 950,
     rollupOptions: {
       output: {

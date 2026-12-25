@@ -6,6 +6,8 @@ import {
   formatHHMM,
   gateDirection,
   MAX_DWELL_MIN,
+  EARLIEST_DROP_OFF_MIN,
+  LATEST_ARRIVAL_MIN,
   MAX_QUEUE_MIN,
   optimizeStopOrder,
   PRIORITY_META,
@@ -135,6 +137,10 @@ export function sanitizeTrip(raw: unknown): TripState | null {
   const exitOrigin = ["west", "north", "east", "south", "central"].includes(String(r.exitOrigin))
     ? (r.exitOrigin as TripState["exitOrigin"])
     : undefined;
+  const arrivalMin =
+    typeof r.arrivalMin === "number" && Number.isFinite(r.arrivalMin)
+      ? Math.round(clampNumber(r.arrivalMin, EARLIEST_DROP_OFF_MIN, LATEST_ARRIVAL_MIN, 600))
+      : undefined;
   const trip: TripState = {
     version: 2,
     title: asString(r.title, "我的 CP33 路线").trim().slice(0, 40) || "我的 CP33 路线",
@@ -148,6 +154,7 @@ export function sanitizeTrip(raw: unknown): TripState | null {
     coser: r.coser === true,
     exitMode: r.exitMode === "portal" ? "portal" : "reference",
     arrivalMode,
+    arrivalMin,
     departureMode,
     exitOrigin,
     orderMode,
@@ -215,6 +222,7 @@ export function compactTripForShare(trip: TripState): unknown {
     cs: trip.coser ? 1 : 0,
     em: trip.exitMode === "portal" ? "p" : "r",
     am: trip.arrivalMode,
+    at: trip.arrivalMin,
     dm: trip.departureMode,
     eo: trip.exitOrigin,
     p: trip.stops.map((stop) => {
@@ -297,6 +305,7 @@ export function uncompactTrip(raw: unknown): unknown {
     coser: r.cs === 1,
     exitMode: r.em === "p" ? "portal" : "reference",
     arrivalMode: r.am,
+    arrivalMin: r.at,
     departureMode: r.dm,
     exitOrigin: r.eo,
     orderMode: r.m,
@@ -349,8 +358,12 @@ export function tripSummaryText(trip: TripState, plan: RoutePlan): string {
         : trip.coser
           ? "特殊着装 / COSER 普票通道（东登录厅）"
           : "普通票通道（7.1H 安检检票）";
+    const preGateText =
+      plan.preGateWaitMin > 0
+        ? `到场 ${formatHHMM(plan.arrivalMin)}（开馆前候场 ${formatDuration(plan.preGateWaitMin)}）· `
+        : "";
     lines.push(
-      `⏱ 入场 ${formatHHMM(plan.departHubMin - plan.entryBufferMin)} 起 · 含 ${plan.entryBufferMin} 分钟入场缓冲 · 参考起点：${ORIGINS[plan.origin].label} · 入场通道：${channelText}（${entryCp.portal}）`
+      `⏱ ${preGateText}入场 ${formatHHMM(plan.departHubMin - plan.entryBufferMin)} 起 · 含 ${plan.entryBufferMin} 分钟入场缓冲 · 参考起点：${ORIGINS[plan.origin].label} · 入场通道：${channelText}（${entryCp.portal}）`
     );
     plan.scheduled.forEach((s, i) => {
       const w = s.stop.window ? `（时间窗 ${s.stop.window.start ?? ""}${s.stop.window.end ? `–${s.stop.window.end}` : ""}）` : "";

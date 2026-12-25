@@ -383,31 +383,6 @@ export default function ListPage() {
           </div>
         </div>
 
-        {/* 预算 */}
-        <div className="rounded-[28px] bg-surface-low p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">计划总预算</p>
-              <p className="mt-1 font-display text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular text-on-surface">
-                <span className="mr-0.5 text-[17px] font-bold text-on-surface-variant">¥</span>
-                {summary.plannedTotal.toLocaleString("zh-CN")}
-              </p>
-            </div>
-            <span className="grid size-10 shrink-0 place-items-center rounded-[16px] bg-primary-container text-on-primary-container">
-              <Wallet className="size-5" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-3.5 flex items-center justify-between gap-2 text-[11.5px] font-semibold text-on-surface-variant">
-            <span>
-              已付 / 已预约 <b className="tabular text-success">¥{paidTotal}</b>
-            </span>
-            <span>
-              待付 <b className="tabular text-on-surface">¥{unpaidTotal}</b>
-            </span>
-          </div>
-          <ProgressBar value={paidPct} tone="success" className="mt-2" label="已支付占比" />
-        </div>
-
         {/* 现场状态 */}
         <div className="rounded-[28px] bg-surface-low p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
           <div className="flex items-start justify-between gap-2">
@@ -436,6 +411,31 @@ export default function ListPage() {
               本机离线保存
             </Badge>
           </div>
+        </div>
+
+        {/* 预算 */}
+        <div className="rounded-[28px] bg-surface-low @min-[480px]:col-span-2 p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">计划总预算</p>
+              <p className="mt-1 font-display text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular text-on-surface">
+                <span className="mr-0.5 text-[17px] font-bold text-on-surface-variant">¥</span>
+                {summary.plannedTotal.toLocaleString("zh-CN")}
+              </p>
+            </div>
+            <span className="grid size-10 shrink-0 place-items-center rounded-[16px] bg-primary-container text-on-primary-container">
+              <Wallet className="size-5" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="mt-3.5 flex items-center justify-between gap-2 text-[11.5px] font-semibold text-on-surface-variant">
+            <span>
+              已付 / 已预约 <b className="tabular text-success">¥{paidTotal}</b>
+            </span>
+            <span>
+              待付 <b className="tabular text-on-surface">¥{unpaidTotal}</b>
+            </span>
+          </div>
+          <ProgressBar value={paidPct} tone="success" className="mt-2" label="已支付占比" />
         </div>
       </section>
 

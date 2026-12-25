@@ -821,8 +821,14 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             onKeyDown={(e) => onKeyDown(e, idx)}
             className={cn(
-              "state-layer m3e-connected-btn relative isolate flex select-none items-center justify-center gap-1.5 font-semibold [&>svg]:size-4",
-              size === "sm" ? "h-8 px-3 text-[12.5px]" : "h-10 px-4 text-[13.5px]",
+              "state-layer m3e-connected-btn relative isolate flex select-none items-center justify-center gap-1 font-semibold [&>svg]:size-4",
+              size === "sm"
+                ? fullWidth
+                  ? "h-8 px-1.5 text-[12px]"
+                  : "h-8 px-3 text-[12.5px]"
+                : fullWidth
+                  ? "h-10 px-2 text-[13px]"
+                  : "h-10 px-4 text-[13.5px]",
               fullWidth ? "min-w-0 flex-1" : "shrink-0",
               selected ? "text-on-surface" : "text-on-surface-variant hover:text-on-surface"
             )}
@@ -836,7 +842,7 @@ export function SegmentedControl<T extends string>({
               />
             )}
             {opt.icon && <span className="hidden shrink-0 items-center min-[420px]:inline-flex">{opt.icon}</span>}
-            <span className={cn("truncate", !fullWidth && "whitespace-nowrap")}>{opt.label}</span>
+            <span className="truncate whitespace-nowrap">{opt.label}</span>
           </button>
         );
       })}

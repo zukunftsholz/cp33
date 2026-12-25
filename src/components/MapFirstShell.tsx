@@ -982,11 +982,11 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   <X className="size-4" />
                 </IconButton>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   size="sm"
                   variant={focusedInTrip ? "tonal" : "filled"}
-                  className="flex-1"
+                  className="min-w-[5.5rem] flex-1 shrink-0 whitespace-nowrap"
                   leadingIcon={focusedInTrip ? <Check /> : <Plus />}
                   onClick={() => handleAddFocusedBooth(false)}
                 >
@@ -998,7 +998,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                     variant="tonal"
                     leadingIcon={<Flame />}
                     onClick={() => handleAddFocusedBooth(true)}
-                    className="whitespace-nowrap"
+                    className="shrink-0 whitespace-nowrap"
                   >
                     标记为热门
                   </Button>
@@ -1006,6 +1006,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 <Button
                   size="sm"
                   variant="outlined"
+                  className="shrink-0 whitespace-nowrap"
                   leadingIcon={<ImageIcon />}
                   onClick={() => openOfficialHallMap(toOfficialKey(focusedBooth.hall))}
                 >
@@ -1111,7 +1112,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <div className="pointer-events-auto flex flex-col items-start gap-1.5">
+        <div className="pointer-events-auto flex w-full items-center gap-2">
           <div className="flex shrink-0 items-center rounded-full bg-surface-lowest/94 p-0.5 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/55">
             <ButtonGroup
               variant="connected"
@@ -1130,36 +1131,38 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
 
           {mapMode !== "official" && (
-            <div className="no-scrollbar -my-1.5 flex max-w-full items-center gap-1.5 overflow-x-auto py-1.5">
-              <LayerPill active={showZones} onClick={() => handleMobileLayerToggle(setShowZones)}>专区</LayerPill>
-              <LayerPill active={showBooths} onClick={() => handleMobileLayerToggle(setShowBooths)}>摊位</LayerPill>
-              <LayerPill active={showFacilities} onClick={() => handleMobileLayerToggle(setShowFacilities)}>设施</LayerPill>
-              <LayerPill active={showPaidArea} onClick={() => handleMobileLayerToggle(setShowPaidArea)}>付费区</LayerPill>
-              <button
-                type="button"
-                aria-pressed={userGeo.enabled}
-                aria-label={userGeo.enabled ? "关闭实时定位" : "开启实时定位"}
-                onClick={toggleUserGeo}
-                className={cn(
-                  "state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] lg:after:hidden",
-                  userGeo.enabled
-                    ? "bg-primary text-on-primary shadow-soft"
-                    : "bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
-                )}
-              >
-                <Crosshair className={cn("size-3.5 shrink-0", userGeo.status === "locating" && "animate-pulse")} aria-hidden="true" />
-                定位
-              </button>
-              <a
-                href={ALLCPP_WISHLIST_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="打开无差别同人站心愿单"
-                className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-lowest/90 px-2.5 text-[12px] font-bold text-primary after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:bg-primary-container/60 lg:after:hidden"
-              >
-                <Heart className="size-3.5 shrink-0" aria-hidden="true" />
-                心愿单
-              </a>
+            <div className="no-scrollbar -my-1.5 flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain py-1.5">
+              <div className="ml-auto flex w-max items-center gap-1.5">
+                <LayerPill active={showZones} onClick={() => handleMobileLayerToggle(setShowZones)}>专区</LayerPill>
+                <LayerPill active={showBooths} onClick={() => handleMobileLayerToggle(setShowBooths)}>摊位</LayerPill>
+                <LayerPill active={showFacilities} onClick={() => handleMobileLayerToggle(setShowFacilities)}>设施</LayerPill>
+                <LayerPill active={showPaidArea} onClick={() => handleMobileLayerToggle(setShowPaidArea)}>付费区</LayerPill>
+                <button
+                  type="button"
+                  aria-pressed={userGeo.enabled}
+                  aria-label={userGeo.enabled ? "关闭实时定位" : "开启实时定位"}
+                  onClick={toggleUserGeo}
+                  className={cn(
+                    "state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] lg:after:hidden",
+                    userGeo.enabled
+                      ? "bg-primary text-on-primary shadow-soft"
+                      : "bg-surface-lowest/90 text-on-surface-variant hover:text-on-surface"
+                  )}
+                >
+                  <Crosshair className={cn("size-3.5 shrink-0", userGeo.status === "locating" && "animate-pulse")} aria-hidden="true" />
+                  定位
+                </button>
+                <a
+                  href={ALLCPP_WISHLIST_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="打开无差别同人站心愿单"
+                  className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-lowest/90 px-2.5 text-[12px] font-bold text-primary after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:bg-primary-container/60 lg:after:hidden"
+                >
+                  <Heart className="size-3.5 shrink-0" aria-hidden="true" />
+                  心愿单
+                </a>
+              </div>
             </div>
           )}
         </div>

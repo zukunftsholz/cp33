@@ -34,6 +34,7 @@ import {
   type GateCandidateTarget
 } from "./nav";
 import type {
+  ArrivalMode,
   BudgetCategory,
   Crowd,
   DepartureMode,
@@ -58,6 +59,59 @@ export type Point = Pt;
 
 export const MAX_QUEUE_MIN = 90;
 export const MAX_DWELL_MIN = 240;
+/** 不鼓励夜排：非地铁交通方式最早支持 06:00 抵达落客点 / 出口 */
+export const EARLIEST_DROP_OFF_MIN = 6 * 60;
+/** 官方最晚入场时间 16:00 */
+export const LATEST_ARRIVAL_MIN = 16 * 60;
+
+export interface EarliestArrivalMeta {
+  min: number;
+  note: string;
+  presetLabel: string;
+}
+
+/**
+ * 获取当前到达方式与起点允许的最早到场时间（分钟，Asia/Shanghai）。
+ * - 非地铁（公交 / 出租网约 / 停车场）：最早 06:00（不鼓励夜排）
+ * - 地铁 2 号线 5/6 号口（国家会展中心站）：往蟠祥路方向（市区→国展）首班 06:09 到站
+ *   （往浦东方向首班 05:28，因不鼓励夜排仍不早于 06:00）
+ * - 地铁 17 号线 15 号口（国家会展中心站）：往西岑方向（虹桥→国展）首班 06:03 到站
+ *   （往虹桥火车站方向首班 06:13）
+ * - 已入场 · 中央广场：按票种开闸时间
+ */
+export function getEarliestArrivalMeta(
+  arrivalMode: ArrivalMode = "metro",
+  origin: OriginId = "west",
+  ticket: TicketId = "regular"
+): EarliestArrivalMeta {
+  if (origin === "central") {
+    const open = TICKETS[ticket].entryMin;
+    return {
+      min: open,
+      note: `已入场，按票种开闸 ${formatHHMM(open)} 起算`,
+      presetLabel: `开馆 ${formatHHMM(open)}`
+    };
+  }
+  if (arrivalMode === "metro") {
+    if (origin === "north") {
+      return {
+        min: 6 * 60 + 3,
+        note: "17号线国家会展中心站往西岑方向首班 06:03 到站（往虹桥方向首班 06:13）",
+        presetLabel: "首班 06:03"
+      };
+    }
+    return {
+      min: 6 * 60 + 9,
+      note: "2号线国家会展中心站往蟠祥路方向首班 06:09 到站（不鼓励夜排，最早 06:00 起）",
+      presetLabel: "首班 06:09"
+    };
+  }
+  return {
+    min: EARLIEST_DROP_OFF_MIN,
+    note: "不鼓励夜排，落客点 / 停车场最早支持 06:00 起算",
+    presetLabel: "最早 06:00"
+  };
+}
 
 export const PRIORITY_ORDER: Priority[] = ["must", "high", "normal", "low"];
 
@@ -571,6 +625,10 @@ export interface ScheduleSettings {
   departureMode?: DepartureMode;
   /** 离场目标方位（可选，默认同 origin） */
   exitOrigin?: OriginId;
+  /** 到达交通方式（用于确定地铁首班到站 / 非地铁最早 06:00 约束） */
+  arrivalMode?: ArrivalMode;
+  /** 预计抵达落客点 / 地铁出口时间（分钟，缺省按票种开闸时间） */
+  arrivalMin?: number;
 }
 
 function gateRef(gate: HallGate | null | undefined): GateRef | null {
@@ -1154,12 +1212,21 @@ export function scheduleRoute(stops: Stop[], settings: ScheduleSettings): RouteP
   const channel = entryChannelOf(ticket, settings.coser ?? false);
   const exitMode: ExitMode = settings.exitMode === "portal" ? "portal" : "reference";
   const departureMode: DepartureMode = settings.departureMode ?? "metro";
+  const arrivalMode: ArrivalMode = settings.arrivalMode ?? "metro";
   const exitOrigin: OriginId = settings.exitOrigin ?? origin;
   const entryCp = ENTRY_CHECKPOINTS[channel];
   const originDef = ORIGINS[origin];
   const originPoint = originDef.point;
   const ticketInfo = TICKETS[ticket];
-  const departHubMin = ticketInfo.entryMin + Math.max(0, Math.round(queueMin));
+  const earliestMeta = getEarliestArrivalMeta(arrivalMode, origin, ticket);
+  const rawArrivalMin =
+    typeof settings.arrivalMin === "number" && Number.isFinite(settings.arrivalMin)
+      ? Math.round(settings.arrivalMin)
+      : ticketInfo.entryMin;
+  const arrivalMin = Math.max(earliestMeta.min, Math.min(LATEST_ARRIVAL_MIN, rawArrivalMin));
+  const preGateWaitMin = Math.max(0, ticketInfo.entryMin - arrivalMin);
+  const entryBufferMin = Math.max(0, Math.round(queueMin));
+  const departHubMin = Math.max(arrivalMin, ticketInfo.entryMin) + entryBufferMin;
 
   const placed = stops.filter((s) => s.hall !== "TBD");
   const unplaced = stops.filter((s) => s.hall === "TBD");
@@ -1260,6 +1327,14 @@ export function scheduleRoute(stops: Stop[], settings: ScheduleSettings): RouteP
     totalWalkMin += returnLeg.walkMin;
     finishMin = lastStopEndMin;
     returnMin = finishMin + returnLeg.walkMin;
+  }
+  if (scheduled.length > 0 && preGateWaitMin > 0) {
+    warnings.push({
+      id: "early-queue",
+      severity: "info",
+      title: `提前到场候场 ${formatDuration(preGateWaitMin)}`,
+      detail: `${formatHHMM(arrivalMin)} 抵达${originDef.short}，需候场排队至 ${ticketInfo.entry} 开闸，再预留 ${entryBufferMin} 分钟安检入场。官方不鼓励夜排，请注意保暖。`
+    });
   }
   if (scheduled.length > 0 && departHubMin > 16 * 60) {
     warnings.push({
@@ -1395,7 +1470,10 @@ export function scheduleRoute(stops: Stop[], settings: ScheduleSettings): RouteP
     totalWalkMin,
     totalDwellMin,
     totalWaitMin,
-    entryBufferMin: Math.max(0, Math.round(queueMin)),
+    entryBufferMin,
+    arrivalMin,
+    preGateWaitMin,
+    earliestArrivalMin: earliestMeta.min,
     finishMin,
     returnMin,
     departHubMin,

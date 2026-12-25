@@ -60,8 +60,11 @@ import {
   formatDuration,
   formatHHMM,
   gateDirection,
+  getEarliestArrivalMeta,
+  LATEST_ARRIVAL_MIN,
   legGateHint,
   MAX_QUEUE_MIN,
+  parseHHMM,
   windowLabel,
   type RouteLeg,
   type ScheduledStop
@@ -623,6 +626,9 @@ interface StopCardBodyProps {
   originShort?: string;
   /** 入场缓冲（排队 / 安检）分钟数，用于首站把缓冲与步行拆开显示 */
   entryBufferMin?: number;
+  /** 有效到场时间与开馆前候场时间（分钟），用于首站提前排队提示 */
+  arrivalMin?: number;
+  preGateWaitMin?: number;
   unplaced?: boolean;
   canUp: boolean;
   canDown: boolean;
@@ -638,6 +644,8 @@ function StopCardBody({
   leg,
   originShort = "起点",
   entryBufferMin = 0,
+  arrivalMin,
+  preGateWaitMin = 0,
   unplaced = false,
   canUp,
   canDown,
@@ -684,7 +692,9 @@ function StopCardBody({
                 <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-on-surface-variant">
                   <Footprints className="size-3.5 shrink-0" aria-hidden="true" />
                   {item.order === 1
-                    ? `从${originShort} · 入场缓冲 ${entryBufferMin} 分 · 再步行 ${item.walkBeforeMin} 分 · ${formatDistance(item.walkBeforeM)}`
+                    ? preGateWaitMin > 0 && arrivalMin !== undefined
+                      ? `从${originShort} ${formatHHMM(arrivalMin)} 到 · 候场 ${formatDuration(preGateWaitMin)} · 缓冲 ${entryBufferMin} 分 · 再步行 ${item.walkBeforeMin} 分 · ${formatDistance(item.walkBeforeM)}`
+                      : `从${originShort} · 入场缓冲 ${entryBufferMin} 分 · 再步行 ${item.walkBeforeMin} 分 · ${formatDistance(item.walkBeforeM)}`
                     : `步行 ${item.walkBeforeMin} 分 · ${formatDistance(item.walkBeforeM)}`}
                 </span>
                 {item.waitMin > 0 && (
@@ -834,6 +844,8 @@ function SortableStopCard({
   leg,
   originShort,
   entryBufferMin,
+  arrivalMin,
+  preGateWaitMin,
   onEdit,
   onRemove,
   onMove
@@ -844,6 +856,8 @@ function SortableStopCard({
   leg?: RouteLeg;
   originShort?: string;
   entryBufferMin?: number;
+  arrivalMin?: number;
+  preGateWaitMin?: number;
   onEdit: () => void;
   onRemove: () => void;
   onMove: (dir: -1 | 1) => void;
@@ -872,6 +886,8 @@ function SortableStopCard({
         leg={leg}
         originShort={originShort}
         entryBufferMin={entryBufferMin}
+        arrivalMin={arrivalMin}
+        preGateWaitMin={preGateWaitMin}
         canUp={index > 0}
         canDown={index < total - 1}
         onEdit={onEdit}
@@ -1151,6 +1167,8 @@ function StopsSection() {
                       leg={plan.legs[index]}
                       originShort={ORIGINS[plan.origin].short}
                       entryBufferMin={plan.entryBufferMin}
+                      arrivalMin={plan.arrivalMin}
+                      preGateWaitMin={plan.preGateWaitMin}
                       onEdit={() => openEditStop(item.stop.uid)}
                       onRemove={() => removeStop(item.stop.uid)}
                       onMove={(dir) => moveStop(item.stop.uid, dir)}
@@ -1380,8 +1398,10 @@ function PlanSettingsCard() {
     setCoser,
     setExitMode,
     setArrivalMode,
+    setArrivalMin,
     setDepartureMode,
-    setExitOrigin
+    setExitOrigin,
+    showToast
   } = useApp();
   const arrivalMode: ArrivalMode = trip.arrivalMode ?? "metro";
   const departureMode: DepartureMode = trip.departureMode ?? "metro";
@@ -1401,7 +1421,34 @@ function PlanSettingsCard() {
   ];
   const sliderPct = Math.round((trip.queueMin / MAX_QUEUE_MIN) * 100);
   const entryMin = TICKETS[trip.ticket].entryMin;
-  const departMin = entryMin + trip.queueMin;
+  const earliestArrivalMeta = getEarliestArrivalMeta(arrivalMode, trip.origin, trip.ticket);
+  const departMin = plan.departHubMin;
+  const arrivalPresets = [
+    { label: earliestArrivalMeta.presetLabel, min: earliestArrivalMeta.min },
+    ...(earliestArrivalMeta.min < 7 * 60 + 30 ? [{ label: "07:30", min: 7 * 60 + 30 }] : []),
+    ...(earliestArrivalMeta.min < 8 * 60 + 30 ? [{ label: "08:30", min: 8 * 60 + 30 }] : []),
+    { label: `开馆 ${formatHHMM(entryMin)}`, min: entryMin }
+  ];
+  const handleArrivalTimeChange = (raw: string) => {
+    const parsed = parseHHMM(raw);
+    if (parsed === null) return;
+    if (parsed < earliestArrivalMeta.min) {
+      setArrivalMin(earliestArrivalMeta.min);
+      showToast(
+        arrivalMode === "metro"
+          ? `早于首班到站，已调整为 ${formatHHMM(earliestArrivalMeta.min)}`
+          : `不鼓励夜排，已调整为最早 ${formatHHMM(earliestArrivalMeta.min)}`,
+        { tone: "danger" }
+      );
+      return;
+    }
+    if (parsed > LATEST_ARRIVAL_MIN) {
+      setArrivalMin(LATEST_ARRIVAL_MIN);
+      showToast("已晚于 16:00 最晚入场时间，已调整为 16:00", { tone: "danger" });
+      return;
+    }
+    setArrivalMin(parsed);
+  };
   const entryCp = ENTRY_CHECKPOINTS[plan.entryChannel];
   const returnExit = plan.returnLeg?.exitPortal ? EXIT_PORTALS[plan.returnLeg.exitPortal] : null;
   const exitModeOptions: Array<{ value: ExitMode; label: string; hint: string }> = [
@@ -1501,13 +1548,63 @@ function PlanSettingsCard() {
         </p>
       </div>
 
+      {/* 预计到场时间（支持提前排队，最早 06:00 / 地铁首班） */}
+      <div className="mt-3 rounded-[20px] bg-surface-container-low px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="arrival-time" className="text-[12.5px] font-extrabold text-on-surface">
+            预计到场时间
+          </label>
+          <input
+            id="arrival-time"
+            type="time"
+            min={formatHHMM(earliestArrivalMeta.min)}
+            max={formatHHMM(LATEST_ARRIVAL_MIN)}
+            value={formatHHMM(plan.arrivalMin)}
+            onChange={(e) => handleArrivalTimeChange(e.target.value)}
+            className="h-8 rounded-full bg-surface-lowest px-3 font-display text-[12.5px] font-extrabold tabular text-on-surface shadow-[inset_0_0_0_1px_var(--md-outline-variant)] focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="快速选择到场时间">
+          {arrivalPresets.map((preset) => {
+            const active = plan.arrivalMin === preset.min;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setArrivalMin(preset.min === entryMin ? undefined : preset.min)}
+                className={cn(
+                  "state-layer h-7 rounded-full px-2.5 text-[11.5px] font-bold transition-colors whitespace-nowrap",
+                  active
+                    ? "bg-primary text-on-primary"
+                    : "bg-surface-container-high text-on-surface-variant hover:text-on-surface"
+                )}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-on-surface-variant">
+          {plan.preGateWaitMin > 0 ? (
+            <>
+              <b className="text-primary">{formatHHMM(plan.arrivalMin)} 抵达</b> · 开馆前候场{" "}
+              <b className="tabular text-on-surface">{formatDuration(plan.preGateWaitMin)}</b> · {formatHHMM(entryMin)} 开闸后缓冲{" "}
+              {trip.queueMin} 分 → <b className="tabular text-on-surface">{formatHHMM(departMin)}</b> 开始进馆
+            </>
+          ) : (
+            <>{earliestArrivalMeta.note}</>
+          )}
+        </p>
+      </div>
+
       {/* 高级设置（入场缓冲 / 人流 / 起终点 / 离场模式 / 绕行） */}
       <details className="group mt-3 rounded-[20px] bg-surface-container-low px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
         <summary className="flex cursor-pointer list-none items-center justify-between text-[12.5px] font-extrabold text-on-surface-variant">
           <span>
             高级设置
             <span className="ml-1.5 text-[11px] font-bold text-primary">
-              · {ORIGINS[trip.origin].short} · 缓冲 {trip.queueMin}分
+              · {formatHHMM(plan.arrivalMin)}到 · {ORIGINS[trip.origin].short} · 缓冲 {trip.queueMin}分
             </span>
           </span>
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -1573,7 +1670,9 @@ function PlanSettingsCard() {
               style={{ "--slider-pct": `${sliderPct}%` } as CSSProperties}
             />
             <p className="mt-1 text-[11px] font-semibold text-on-surface-variant">
-              入场 {TICKETS[trip.ticket].entry} · 预计出发 {formatHHMM(departMin)}
+              {plan.preGateWaitMin > 0
+                ? `${formatHHMM(plan.arrivalMin)} 到场 · ${TICKETS[trip.ticket].entry} 开闸 · 预计进馆 ${formatHHMM(departMin)}`
+                : `入场 ${formatHHMM(Math.max(plan.arrivalMin, entryMin))} · 预计进馆 ${formatHHMM(departMin)}`}
             </p>
           </div>
 

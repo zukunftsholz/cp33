@@ -13,8 +13,10 @@ import { ORIGINS, resolveBlockAnchor } from "../data/map";
 import { loadBoothBlocks } from "../lib/boothData";
 import { registerIndoorBlocks } from "../lib/indoorNav";
 import {
+  LATEST_ARRIVAL_MIN,
   MAX_DWELL_MIN,
   MAX_QUEUE_MIN,
+  getEarliestArrivalMeta,
   optimizeStopOrder,
   scheduleRoute,
   type RoutePlan
@@ -140,6 +142,7 @@ interface AppContextValue {
   /** 返程离场方式：reference=CP33 官方馆间出口（按约 15:00 分时切换）；portal=原入场口原路 */
   setExitMode: (mode: ExitMode) => void;
   setArrivalMode: (mode: ArrivalMode) => void;
+  setArrivalMin: (min: number | undefined) => void;
   setDepartureMode: (mode: DepartureMode) => void;
   setExitOrigin: (origin: OriginId | undefined) => void;
   setTitle: (title: string) => void;
@@ -416,6 +419,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         avoidCrowd: trip.avoidCrowd,
         coser: trip.coser,
         exitMode: trip.exitMode,
+        arrivalMode: trip.arrivalMode,
+        arrivalMin: trip.arrivalMin,
         departureMode: trip.departureMode,
         exitOrigin: trip.exitOrigin
       }),
@@ -428,6 +433,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       trip.avoidCrowd,
       trip.coser,
       trip.exitMode,
+      trip.arrivalMode,
+      trip.arrivalMin,
       trip.departureMode,
       trip.exitOrigin,
       indoorNavVer
@@ -496,7 +503,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const setOrigin = useCallback((origin: OriginId) => {
     setTripState((prev) => {
-      const next = { ...prev, origin };
+      const earliest = getEarliestArrivalMeta(prev.arrivalMode ?? "metro", origin, prev.ticket).min;
+      const arrivalMin =
+        typeof prev.arrivalMin === "number" ? Math.max(earliest, prev.arrivalMin) : prev.arrivalMin;
+      const next = { ...prev, origin, arrivalMin };
       return {
         ...next,
         stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, origin, next),
@@ -516,11 +526,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else if (arrivalMode === "taxi" || arrivalMode === "parking") {
         nextOrigin = prev.ticket === "vip" ? "north" : prev.coser ? "east" : "south";
       }
-      const next = { ...prev, arrivalMode, origin: nextOrigin, isSample: false };
+      const earliest = getEarliestArrivalMeta(arrivalMode, nextOrigin, prev.ticket).min;
+      const arrivalMin =
+        typeof prev.arrivalMin === "number" ? Math.max(earliest, prev.arrivalMin) : prev.arrivalMin;
+      const next = { ...prev, arrivalMode, arrivalMin, origin: nextOrigin, isSample: false };
       return {
         ...next,
         stops: prev.orderMode === "custom" ? prev.stops : optimizeStopOrder(prev.stops, prev.orderMode, nextOrigin, next)
       };
+    });
+  }, []);
+  const setArrivalMin = useCallback((arrivalMin: number | undefined) => {
+    setTripState((prev) => {
+      if (arrivalMin === undefined || !Number.isFinite(arrivalMin)) {
+        return { ...prev, arrivalMin: undefined, isSample: false };
+      }
+      const earliest = getEarliestArrivalMeta(prev.arrivalMode ?? "metro", prev.origin, prev.ticket).min;
+      const clamped = Math.max(earliest, Math.min(LATEST_ARRIVAL_MIN, Math.round(arrivalMin)));
+      return { ...prev, arrivalMin: clamped, isSample: false };
     });
   }, []);
   const setDepartureMode = useCallback((departureMode: DepartureMode) => {
@@ -1102,6 +1125,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCoser,
     setExitMode,
     setArrivalMode,
+    setArrivalMin,
     setDepartureMode,
     setExitOrigin,
     setTitle,

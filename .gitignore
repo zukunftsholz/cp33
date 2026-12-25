@@ -1,6 +1,8 @@
 node_modules
 dist
+dist-toy
 dist-ssr
+cp33-bilibili-toy-*.zip
 *.local
 research
 research_raw
