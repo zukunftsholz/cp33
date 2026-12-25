@@ -653,7 +653,7 @@ export interface MetroExitPin {
   note: string;
 }
 
-/** 仅保留 CP33 官方入场/离场图明确标注的可用地铁口（2/3/4/13/14 非官方指定口） */
+/** 仅保留 CP33 官方入场/离场图明确标注的可用地铁口（2/3/4/8/13/14 等未在 CP33 官方动线图标示，是否开放以现场为准） */
 export const METRO_EXITS: MetroExitPin[] = [
   {
     id: "2-6",
@@ -677,7 +677,7 @@ export const METRO_EXITS: MetroExitPin[] = [
     line: "2",
     role: "exit",
     point: { x: 146, y: 648 },
-    note: "2 号线 9 号口：官方离场进站口（经 4/5 或 5/6 馆间天桥前往）"
+    note: "2 号线 9 号口：官方离场图标注进站口（经 4/5 或 5/6 馆间天桥前往；现场以指引为准）"
   },
   {
     id: "17-15",

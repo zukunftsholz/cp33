@@ -152,7 +152,13 @@ export default function IntelPage() {
             重点速查
           </h2>
           <span className="shrink-0 whitespace-nowrap text-[11.5px] font-bold text-on-surface-variant">
-            距开展 <b className="tabular text-on-surface">{countdown.phase === "before" ? `${countdown.big} 天` : countdown.label}</b>
+            {countdown.phase === "before" ? (
+              <>
+                距开展 <b className="tabular text-on-surface">{countdown.big} 天</b>
+              </>
+            ) : (
+              <b className="tabular text-on-surface">{countdown.label}</b>
+            )}
           </span>
         </div>
         <div className="grid gap-3">
@@ -358,7 +364,7 @@ export default function IntelPage() {
                       <span className="whitespace-nowrap font-display text-[12px] font-extrabold tabular text-on-surface">{it.date}</span>
                       <span className="whitespace-nowrap text-[10.5px] font-bold text-on-surface-variant">{it.weekday}</span>
                       {it.status === "now" && (
-                        <span className="shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9.5px] font-extrabold text-on-primary">最近截止</span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[9.5px] font-extrabold text-on-primary">进行中</span>
                       )}
                       {it.status === "done" && (
                         <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-container-high px-2 py-0.5 text-[9.5px] font-bold text-on-surface-variant">已发生</span>
@@ -530,7 +536,7 @@ export default function IntelPage() {
       </section>
 
       <p className="px-1 text-[11px] leading-relaxed text-on-surface-variant/75">
-        循火为非官方工具，已接入 CP33 终宣全部 17 图、官方单馆图、10,087 社团索引与参展须知（核验于 {EVENT.lastVerified}）。步行耗时与馆内坐标为估算，现场以广播与指引为准。
+        循火为非官方工具，已接入 CP33 终宣全部 17 图、官方单馆图、10,148 同人摊位 + 225 企业展位索引与参展须知（核验于 {EVENT.lastVerified}；含 12/25–12/26 官方微博更新）。步行耗时与馆内坐标为估算，现场以广播与指引为准。
       </p>
     </div>
   );
