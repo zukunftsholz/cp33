@@ -176,12 +176,14 @@ export const ZONE_KIND_LABEL: Readonly<Record<ZoneKind, string>> = {
   project: "企划"
 };
 
-const STANDALONE_STREETS = new Set(["lukejamie星酒街道"]);
+const STANDALONE_STREETS = new Set(["lukejamie星酒街道", "三角洲行动"]);
+const STANDALONE_ZONES = new Set(["FATE-迦勒底"]);
 
 /** Classify raw zone string from circles.json into 专区 / 街道 / 特别企划. */
 export function classifyZoneKind(rawZone: string): ZoneKind {
   const z = rawZone.trim();
   if (/^CP33[-－—]/i.test(z) || z.includes("特别企划")) return "project";
+  if (STANDALONE_ZONES.has(z)) return "zone";
   if (STANDALONE_STREETS.has(z)) return "street";
   if (z.includes("-")) return "street";
   return "zone";
@@ -311,6 +313,9 @@ export const PRIMARY_ZONE_ALIASES: Readonly<Record<string, string>> = {
   "英雄联盟(游戏角色二创专区)": "英雄联盟",
   "DMC鬼泣": "DMC",
   "transformers变形金刚": "TF",
+  "lukejamie星酒街道": "CAPCOM CARNIVAL卡普空综合专区",
+  "欧美联盟": "欧美",
+  "三角洲行动": "电子游戏衍生",
   // 8.1H variants
   "变身！特摄专区": "特摄",
   "世界计划【啤酒烧烤一条街】": "世界计划",

@@ -38,7 +38,18 @@ export const SYNONYM_GROUPS: ReadonlyArray<readonly string[]> = [
   ["异形舞台", "alnst", "alienstage"],
   ["家庭教师", "家教", "家庭教师reborn"],
   ["橘香园", "百合"],
-  ["重返未来1999", "重返未来"]
+  ["重返未来1999", "重返未来"],
+  ["任天街", "百年老店热腾腾"],
+  ["bleach死神", "bleach", "死神", "比例尺"],
+  ["bushiroad音企", "不识路音企", "不识路"],
+  ["驱魔少年", "灰色行者"],
+  ["失忆投捕", "记忆电池"],
+  ["黄金神威", "金卡姆专区", "金卡姆"],
+  ["nitro+chiral", "农家菜专区", "农家菜"],
+  ["棋魂", "棋映千年"],
+  ["银魂", "天然卷都不是坏人"],
+  ["eva", "新世纪福音战士", "天鹰战士"],
+  ["钻石王牌", "钻a"]
 ];
 
 /**
@@ -209,8 +220,8 @@ export const ONE_WAY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   fs社: ["魂类游戏"],
   魂系: ["魂类游戏"],
   // 卡普空 & 街头霸王
-  卡普空: ["卡普空综合专区"],
-  capcom: ["卡普空综合专区"],
+  卡普空: ["卡普空综合专区", "lukejamie星酒街道"],
+  capcom: ["卡普空综合专区", "lukejamie星酒街道"],
   怪物猎人: ["卡普空综合专区"],
   怪猎: ["卡普空综合专区"],
   洛克人: ["卡普空综合专区"],
@@ -218,8 +229,10 @@ export const ONE_WAY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   街头霸王: ["lukejamie星酒街道", "卡普空综合专区"],
   街霸: ["lukejamie星酒街道", "卡普空综合专区"],
   sf6: ["lukejamie星酒街道", "卡普空综合专区"],
-  星酒: ["lukejamie星酒街道", "卡普空综合专区"],
-  lukejamie: ["lukejamie星酒街道", "卡普空综合专区"],
+  星酒: ["lukejamie星酒街道"],
+  lukejamie: ["lukejamie星酒街道"],
+  卢杰: ["lukejamie星酒街道"],
+  卢克杰米: ["lukejamie星酒街道"],
   // ADELTA
   大秽: ["adelta"],
   古书店街的桥姬: ["adelta"],
@@ -231,6 +244,7 @@ export const ONE_WAY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   weatherfactory: ["alexiskennedy"],
   秘史: ["alexiskennedy"],
   // 欧美细分
+  欧美: ["欧美-", "欧美联盟"],
   spn: ["欧美-spn"],
   蝙蝠侠: ["欧美-dc"],
   超人: ["欧美-dc"],
@@ -240,6 +254,7 @@ export const ONE_WAY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   复仇者联盟: ["欧美-漫威"],
   marvel: ["欧美-漫威"],
   欧美联盟: ["欧美联盟", "欧美-"],
+  电子游戏衍生: ["电子游戏衍生", "三角洲行动"],
   欧竞: ["欧美竞体"],
   f1: ["欧美竞体"],
   赛车: ["欧美竞体"],
@@ -317,7 +332,31 @@ export const ONE_WAY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   dnd: ["龙与地下城"],
   博德之门: ["龙与地下城"],
   // 橘香园单向短词
-  gl: ["橘香园"]
+  gl: ["橘香园"],
+  // 官方《专区街道汇总》海报子街道「中译中」代称
+  超高校级: ["小高-弹丸论破"],
+  超人力霸王: ["特摄-奥特曼"],
+  雕蛇侠侣: ["特摄-奥特曼-凯伽"],
+  不战斗就无法生存: ["特摄-假面骑士龙骑"],
+  砂糖人特色小吃街: ["特摄-假面骑士gavv"],
+  火鸟街道: ["特摄-映an街道"],
+  让我和你做同一个梦: ["特摄-津诺街道"],
+  狒狒栖: ["最终幻想-ff7"],
+  狒狒食肆: ["最终幻想-ff14"],
+  六十天海上速成班: ["大逆转裁判街道"],
+  澳洲羊毛街道: ["re:0-奥昴"],
+  咣哧咣哧: ["排球少年-兔赤"],
+  白紫街道: ["蓝色监狱-凪玲街道"],
+  川流渡飞花: ["灌篮-流花"],
+  非刃勿扰: ["刀剑乱舞-刀审街道"],
+  新鲜谷米: ["刀剑乱舞-新选组"],
+  柳与云: ["世界计划-类司街道"],
+  鸠鹤风云: ["世界计划-mfenmf无差"],
+  天津大麻花: ["世界计划-冬彰街道"],
+  扇花茶楼: ["火影忍者-佐樱"],
+  樱桃馅蜜: ["火影忍者-春野樱"],
+  佐心向鸣: ["火影忍者-佐鸣"],
+  扉右: ["火影忍者-扉间右向"]
 };
 
 const DIGIT_TO_HALL_CHAR: Record<string, string> = {

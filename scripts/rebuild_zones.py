@@ -80,6 +80,9 @@ PRIMARY_ZONE_ALIASES: dict[str, str] = {
     "英雄联盟(游戏角色二创专区)": "英雄联盟",
     "DMC鬼泣": "DMC",
     "transformers变形金刚": "TF",
+    "lukejamie星酒街道": "CAPCOM CARNIVAL卡普空综合专区",
+    "欧美联盟": "欧美",
+    "三角洲行动": "电子游戏衍生",
     # 8.1H variants
     "变身！特摄专区": "特摄",
     "世界计划【啤酒烧烤一条街】": "世界计划",
