@@ -114,7 +114,7 @@ export default function IntelPage() {
               </svg>
             </span>
             <div className="min-w-0">
-              <h2 className="text-[14px] font-extrabold text-on-surface">关于作者</h2>
+              <h2 className="text-[14px] font-extrabold text-on-surface">关注 @次世代木头 谢谢喵→</h2>
               <p className="mt-0.5 truncate text-[11.5px] font-medium text-on-surface-variant">
                 Bilibili · 作者主页
               </p>
@@ -497,6 +497,35 @@ export default function IntelPage() {
             }}
             label="联网时自动检查新数据"
           />
+        </div>
+      </section>
+
+      {/* 网页端 GitHub 开源信息 */}
+      <section className="rounded-[26px] bg-surface-low p-4 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-on-surface">
+              <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-extrabold text-on-surface">GitHub 开源仓库</h2>
+              <p className="mt-0.5 truncate text-[11.5px] font-medium text-on-surface-variant">
+                zukunftsholz/cp33 · MITNC-1.0（源代码可用）
+              </p>
+            </div>
+          </div>
+          <a
+            href="https://github.com/zukunftsholz/cp33"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="前往 GitHub 查看项目源代码"
+            className="state-layer inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-container-high px-4 text-[12.5px] font-extrabold text-on-surface hover:bg-primary-container hover:text-on-primary-container"
+          >
+            GitHub
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+          </a>
         </div>
       </section>
 
