@@ -1,4 +1,4 @@
-import { createEmptyTrip, makeUid, POI_BY_ID, SAMPLE_ORDER } from "../data/pois";
+import { createEmptyTrip, createSampleTrip, makeUid, POI_BY_ID, SAMPLE_ORDER } from "../data/pois";
 import { ENTRY_CHECKPOINTS, EXIT_PORTALS, ORIGINS } from "../data/map";
 import {
   formatDistance,
@@ -88,6 +88,15 @@ export function sanitizeStop(raw: unknown): Stop | null {
     v = undefined;
     gx = undefined;
     gy = undefined;
+  } else if (poi && typeof poi.gx === "number" && typeof poi.gy === "number") {
+    if (gx === undefined || gy === undefined) {
+      gx = poi.gx;
+      gy = poi.gy;
+    }
+    if (typeof poi.u === "number" && typeof poi.v === "number") {
+      u = poi.u;
+      v = poi.v;
+    }
   }
   return {
     uid,
@@ -176,11 +185,19 @@ export function sanitizeTrip(raw: unknown): TripState | null {
   return trip;
 }
 
+const LEGACY_SAMPLE_IDS = new Set(["mem-admin", "mem-stage", "bundle-pickup", "startou", "scifi-city", "hello-light"]);
+
 export function loadStoredTrip(): TripState | null {
   try {
     const raw = localStorage.getItem(TRIP_STORAGE_KEY);
     if (!raw) return null;
-    return sanitizeTrip(JSON.parse(raw));
+    const trip = sanitizeTrip(JSON.parse(raw));
+    if (trip && trip.isSample && trip.stops.some((s) => s.poiId && LEGACY_SAMPLE_IDS.has(s.poiId))) {
+      const upgraded = createSampleTrip();
+      upgraded.stops = optimizeStopOrder(upgraded.stops, upgraded.orderMode, upgraded.origin, upgraded);
+      return upgraded;
+    }
+    return trip;
   } catch {
     return null;
   }
