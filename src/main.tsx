@@ -8,7 +8,8 @@ import App from "./App";
 import { initToySafeArea } from "./lib/toySafeArea";
 
 registerSW({ immediate: true });
-initToySafeArea();
+const stopSafeArea = initToySafeArea();
+window.addEventListener("pagehide", stopSafeArea, { once: true });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

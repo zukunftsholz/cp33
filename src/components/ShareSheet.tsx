@@ -203,26 +203,26 @@ export function ShareSheet() {
               </p>
             </div>
             {trip.isSample && (
-              <span className="rounded-full bg-tertiary-container px-2.5 py-1 text-[11px] font-bold text-on-tertiary-container">示例行程</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-tertiary-container px-2.5 py-1 text-[11px] font-bold text-on-tertiary-container">示例行程</span>
             )}
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="rounded-[16px] bg-surface-lowest px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
-              <p className="text-[10.5px] font-bold text-on-surface-variant">停靠点</p>
-              <p className="mt-1 font-display text-[19px] font-extrabold leading-none tabular text-on-surface">
+              <p className="whitespace-nowrap text-[10.5px] font-bold text-on-surface-variant">停靠点</p>
+              <p className="mt-1 whitespace-nowrap font-display text-[19px] font-extrabold leading-none tabular text-on-surface">
                 {plan.scheduled.length}
                 <span className="ml-0.5 text-[11px] font-bold text-on-surface-variant">站</span>
               </p>
             </div>
             <div className="rounded-[16px] bg-surface-lowest px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
-              <p className="text-[10.5px] font-bold text-on-surface-variant">预估步行</p>
-              <p className="mt-1 font-display text-[19px] font-extrabold leading-none tabular text-on-surface">
+              <p className="whitespace-nowrap text-[10.5px] font-bold text-on-surface-variant">预估步行</p>
+              <p className="mt-1 whitespace-nowrap font-display text-[19px] font-extrabold leading-none tabular text-on-surface">
                 {plan.scheduled.length ? formatDistance(plan.totalDistanceM) : "—"}
               </p>
             </div>
             <div className="rounded-[16px] bg-surface-lowest px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
-              <p className="text-[10.5px] font-bold text-on-surface-variant">预计返程</p>
-              <p className="mt-1 font-display text-[19px] font-extrabold leading-none tabular text-on-surface">
+              <p className="whitespace-nowrap text-[10.5px] font-bold text-on-surface-variant">预计返程</p>
+              <p className="mt-1 whitespace-nowrap font-display text-[19px] font-extrabold leading-none tabular text-on-surface">
                 {plan.returnMin !== null ? formatHHMM(plan.returnMin) : "—"}
               </p>
             </div>
@@ -333,7 +333,7 @@ export function ShareSheet() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <p className="text-[11px] leading-relaxed text-on-surface-variant/80">
-            没有行程？<button type="button" className="font-bold text-primary underline-offset-2 hover:underline" onClick={() => { loadSample(); }}>载入示例行程</button>
+            没有行程？<button type="button" className="whitespace-nowrap font-bold text-primary underline-offset-2 hover:underline" onClick={() => { loadSample(); }}>载入示例行程</button>
             。示例不会覆盖已保存的 JSON 备份。
           </p>
         </div>

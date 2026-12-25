@@ -139,7 +139,7 @@ export function HallChip({
     return (
       <span
         className={cn(
-          "inline-flex h-7 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[12px] font-bold text-on-surface-variant",
+          "inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2.5 text-[12px] font-bold text-on-surface-variant",
           className
         )}
       >
@@ -151,7 +151,7 @@ export function HallChip({
   return (
     <span
       className={cn(
-        "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-inverse-surface px-2.5 text-[12px] font-bold text-inverse-on-surface",
+        "inline-flex h-7 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-inverse-surface px-2.5 text-[12px] font-bold text-inverse-on-surface",
         className
       )}
       title={`${HALLS[hall].name}${showApprox ? " · 馆内位置为估算" : ""}`}

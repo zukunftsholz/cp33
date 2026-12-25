@@ -192,7 +192,7 @@ export function EditStopSheet() {
           <button
             type="button"
             onClick={remove}
-            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold text-error transition-colors hover:bg-error-container"
+            className="state-layer inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold text-error transition-colors hover:bg-error-container"
           >
             <Trash2 className="size-4" aria-hidden="true" />
             移除
@@ -276,18 +276,18 @@ export function EditStopSheet() {
           <div className="rounded-[18px] bg-surface-container p-3.5 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
             <div className="flex flex-wrap items-center gap-1.5">
               {stop.boothCode && (
-                <span className="rounded-[8px] bg-primary-container px-2 py-0.5 font-display text-[12px] font-extrabold tabular text-on-primary-container">
+                <span className="shrink-0 whitespace-nowrap rounded-[8px] bg-primary-container px-2 py-0.5 font-display text-[12px] font-extrabold tabular text-on-primary-container">
                   {stop.boothCode}
                 </span>
               )}
-              <span className="rounded-[8px] bg-surface-container-high px-2 py-0.5 text-[12px] font-bold text-on-surface">
+              <span className="shrink-0 whitespace-nowrap rounded-[8px] bg-surface-container-high px-2 py-0.5 text-[12px] font-bold text-on-surface">
                 {stop.hall === "TBD" ? "展馆待定" : HALLS[stop.hall].name}
               </span>
-              <span className="rounded-[8px] bg-surface-container-high px-2 py-0.5 text-[12px] font-semibold text-on-surface-variant">
+              <span className="shrink-0 whitespace-nowrap rounded-[8px] bg-surface-container-high px-2 py-0.5 text-[12px] font-semibold text-on-surface-variant">
                 {CATEGORY_META[stop.category].label}
               </span>
               {isMultiBoothTour && (
-                <span className="inline-flex items-center gap-1 rounded-[8px] bg-secondary-container px-2 py-0.5 text-[12px] font-extrabold text-on-secondary-container">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[8px] bg-secondary-container px-2 py-0.5 text-[12px] font-extrabold text-on-secondary-container">
                   <Compass className="size-3.5" aria-hidden="true" />
                   专区巡礼 · {stop.tourBoothCount} 摊
                 </span>
@@ -338,7 +338,7 @@ export function EditStopSheet() {
                 type="button"
                 onClick={() => setDwellMin(m)}
                 className={cn(
-                  "state-layer rounded-full px-2.5 py-1 text-[11px] font-bold",
+                  "state-layer shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold",
                   dwellMin === m
                     ? "bg-secondary text-on-secondary"
                     : "bg-surface-container-high text-on-surface-variant"
@@ -514,7 +514,7 @@ export function EditStopSheet() {
                   </FormRow>
                   <FormRow label="状态">
                     <div className="flex h-[52px] items-center justify-between gap-2 rounded-[18px] bg-surface-container-low px-3 shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
-                      <span className={cn("text-[12px] font-bold", bBought ? "text-success" : "text-on-surface-variant")}>
+                      <span className={cn("shrink-0 whitespace-nowrap text-[12px] font-bold", bBought ? "text-success" : "text-on-surface-variant")}>
                         {bBought ? "已付" : "待付"}
                       </span>
                       <Switch checked={bBought} onChange={setBBought} label="已付款" />

@@ -538,7 +538,7 @@ export function optimizeStopOrder(
     return [...(ordered ?? placed), ...unplaced];
   }
 
-  const dist = costMatrix(nodes, startCoord, startCoord, opts);
+  const dist = costMatrix(nodes, startCoord, startCoord, opts, startSources);
   const ordered: Stop[] = [];
   let cursor = n;
   // 先冲手动标记「热门」的摊位 / 企业（内部仍按优先级与就近串联）

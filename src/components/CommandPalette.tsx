@@ -18,7 +18,8 @@ import {
   type LucideIcon
 } from "lucide-react";
 import { CATALOG } from "../data/pois";
-import { allcppCircleUrl, loadCircles, loadEnterprise, normalizePrimaryZone, type CircleRow, type EnterpriseBooth } from "../lib/boothData";
+import { FLAG_ALIPAY, FLAG_STAMP, allcppCircleUrl, loadCircles, loadEnterprise, normalizePrimaryZone, type CircleRow, type EnterpriseBooth } from "../lib/boothData";
+import { expandSearchToken, normalizeSearch } from "../lib/search";
 import { ORDER_MODE_META } from "../lib/planner";
 import { useApp } from "../state/AppContext";
 import { Kbd, cn } from "./ui";
@@ -36,9 +37,7 @@ interface CommandItem {
   run: () => void;
 }
 
-function normalize(s: string): string {
-  return s.toLowerCase().replace(/\s+/g, "");
-}
+const normalize = normalizeSearch;
 
 export function CommandPalette() {
   const {
@@ -113,6 +112,21 @@ export function CommandPalette() {
     }
   }, [commandOpen]);
 
+  const perkCounts = useMemo(() => {
+    if (!circles || !enterprises) return { stamp: 173, alipay: 103 };
+    let stamp = 0;
+    let alipay = 0;
+    for (const r of circles) {
+      if ((r[4] & FLAG_STAMP) !== 0) stamp++;
+      if ((r[4] & FLAG_ALIPAY) !== 0) alipay++;
+    }
+    for (const b of enterprises) {
+      if (b.stamp) stamp++;
+      if (b.alipay) alipay++;
+    }
+    return { stamp, alipay };
+  }, [circles, enterprises]);
+
   const actions = useMemo<CommandItem[]>(() => {
     return [
       {
@@ -141,7 +155,7 @@ export function CommandPalette() {
         key: "act-explore",
         kind: "action",
         label: "去找摊页瞬搜 10,148+ 摊位与企业展位",
-        hint: "含 165 枚集章 ★ / 102 个碰一下",
+        hint: `含 ${perkCounts.stamp} 枚集章 ★ / ${perkCounts.alipay} 个碰一下`,
         icon: Compass,
         keywords: "找摊 发现 展位 专区 街道 目录 explore booth",
         run: () => setPage("explore")
@@ -225,7 +239,8 @@ export function CommandPalette() {
     openShare,
     setDay,
     setThemePref,
-    loadSample
+    loadSample,
+    perkCounts
   ]);
 
   function runThen(fn: () => void) {
@@ -234,37 +249,44 @@ export function CommandPalette() {
   }
 
   const q = query.trim();
-  const tokens = normalize(q).split("").length ? q.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  const tokenGroups = useMemo(() => {
+    if (!q) return [];
+    return q.split(/\s+/).filter(Boolean).map(expandSearchToken).filter((g) => g.length > 0);
+  }, [q]);
 
   const actionResults = useMemo(() => {
-    if (!tokens.length) return actions.slice(0, 6);
+    if (!tokenGroups.length) return actions.slice(0, 6);
     return actions.filter((a) => {
       const hay = normalize(`${a.label} ${a.hint ?? ""} ${a.keywords}`);
-      return tokens.every((t) => hay.includes(normalize(t)));
+      return tokenGroups.every((grp) => grp.some((t) => hay.includes(t)));
     });
-  }, [actions, tokens]);
+  }, [actions, tokenGroups]);
 
   const poiResults = useMemo(() => {
-    if (!tokens.length) return CATALOG.filter((p) => p.featured).slice(0, 6);
+    if (!tokenGroups.length) return CATALOG.filter((p) => p.featured).slice(0, 6);
     const scored: Array<{ poi: (typeof CATALOG)[number]; score: number }> = [];
     for (const poi of CATALOG) {
       const name = normalize(poi.name);
-      const aliases = normalize(poi.aliases.join(" "));
+      const normAliases = poi.aliases.map(normalize);
+      const aliases = normAliases.join(" ");
       const code = normalize(`${poi.boothCode ?? ""} ${poi.tags.join(" ")} ${poi.subtitle}`);
       const desc = normalize(`${poi.desc} ${poi.category} ${CATEGORY_META[poi.category].label}`);
       let score = 0;
       let matchedAll = true;
-      for (const t of tokens) {
-        const nt = normalize(t);
-        if (name === nt || aliases.split(" ").includes(nt)) score += 120;
-        else if (name.includes(nt)) score += 80;
-        else if (aliases.includes(nt)) score += 62;
-        else if (code.includes(nt)) score += 42;
-        else if (desc.includes(nt)) score += 20;
-        else {
+      for (const grp of tokenGroups) {
+        let best = -1;
+        for (const nt of grp) {
+          if (name === nt || normAliases.includes(nt)) best = Math.max(best, 120);
+          else if (name.includes(nt)) best = Math.max(best, 80);
+          else if (aliases.includes(nt)) best = Math.max(best, 62);
+          else if (code.includes(nt)) best = Math.max(best, 42);
+          else if (desc.includes(nt)) best = Math.max(best, 20);
+        }
+        if (best < 0) {
           matchedAll = false;
           break;
         }
+        score += best;
       }
       if (!matchedAll) continue;
       // 连续整串匹配加权
@@ -274,15 +296,15 @@ export function CommandPalette() {
     }
     scored.sort((a, b) => b.score - a.score || a.poi.name.localeCompare(b.poi.name, "zh-CN"));
     return scored.slice(0, 8).map((x) => x.poi);
-  }, [tokens, q]);
+  }, [tokenGroups, q]);
 
   const boothResults = useMemo(() => {
-    if (!tokens.length) return [] as CommandItem[];
+    if (!tokenGroups.length) return [] as CommandItem[];
     const hits: CommandItem[] = [];
     if (enterprises) {
       for (const b of enterprises) {
         const hay = normalize(`${b.code} ${b.name} ${b.logos.join(" ")} ${b.hall}`);
-        if (tokens.every((t) => hay.includes(normalize(t)))) {
+        if (tokenGroups.every((grp) => grp.some((t) => hay.includes(t)))) {
           hits.push({
             key: `ent-${b.code}`,
             kind: "action",
@@ -315,7 +337,7 @@ export function CommandPalette() {
       for (const row of circles) {
         const [pos, name, zone, hall, flags, u, v, sc, gx, gy, cid] = row;
         const hay = normalize(`${pos} ${name} ${zone} ${hall}`);
-        if (tokens.every((t) => hay.includes(normalize(t)))) {
+        if (tokenGroups.every((grp) => grp.some((t) => hay.includes(t)))) {
           hits.push({
             key: `cir-${pos}-${name}`,
             kind: "action",
@@ -347,7 +369,7 @@ export function CommandPalette() {
       }
     }
     return hits;
-  }, [tokens, enterprises, circles, focusBooth, addCustomStop, showToast, setPage]);
+  }, [tokenGroups, enterprises, circles, focusBooth, addCustomStop, showToast, setPage]);
 
   const flat: CommandItem[] = useMemo(() => {
     const a: CommandItem[] = actionResults.map((x) => ({ ...x }));
@@ -529,7 +551,7 @@ export function CommandPalette() {
           {actionResults.length > 0 && (
             <div role="group" aria-label="快捷操作">
               <p className="px-1 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-on-surface-variant/75">
-                {tokens.length ? "操作" : "常用操作"}
+                {tokenGroups.length ? "操作" : "常用操作"}
               </p>
               <div className="space-y-1">
                 {actionResults.map((item, idx) => {
@@ -572,7 +594,7 @@ export function CommandPalette() {
           {poiResults.length > 0 && (
             <div role="group" aria-label="展位与专区">
               <p className="px-1 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-on-surface-variant/75">
-                {tokens.length ? `展位与专区（${poiResults.length}）` : "推荐展位与专区"}
+                {tokenGroups.length ? `展位与专区（${poiResults.length}）` : "推荐展位与专区"}
               </p>
               <div className="space-y-1">
                 {poiResults.map((poi, idx) => {
@@ -618,10 +640,10 @@ export function CommandPalette() {
         </div>
 
         <div className="hidden items-center justify-between gap-2 border-t border-outline-variant/60 pt-3 text-[11px] font-semibold text-on-surface-variant sm:flex">
-          <span className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> 选择</span>
-            <span className="inline-flex items-center gap-1"><Kbd>Enter</Kbd> 打开</span>
-            <span className="inline-flex items-center gap-1"><Kbd>Esc</Kbd> 关闭</span>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap"><Kbd>↑</Kbd><Kbd>↓</Kbd> 选择</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap"><Kbd>Enter</Kbd> 打开</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap"><Kbd>Esc</Kbd> 关闭</span>
           </span>
           <span className="inline-flex items-center gap-1 text-on-surface-variant/70">
             <MapPin className="size-3.5" aria-hidden="true" />

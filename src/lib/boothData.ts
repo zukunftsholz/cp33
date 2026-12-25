@@ -114,10 +114,15 @@ let extrasPromise: Promise<FinalExtrasPack> | null = null;
 
 export function loadCircles(): Promise<CirclePack> {
   if (!circlesPromise) {
-    circlesPromise = fetch(assetUrl("data/circles.json")).then((r) => {
-      if (!r.ok) throw new Error("社团数据加载失败");
-      return r.json() as Promise<CirclePack>;
-    });
+    circlesPromise = fetch(assetUrl("data/circles.json"))
+      .then((r) => {
+        if (!r.ok) throw new Error("社团数据加载失败");
+        return r.json() as Promise<CirclePack>;
+      })
+      .then((pack) => {
+        if (!pack || !Array.isArray(pack.items)) throw new Error("社团数据格式异常");
+        return pack;
+      });
     circlesPromise.catch(() => {
       circlesPromise = null;
     });
@@ -127,10 +132,15 @@ export function loadCircles(): Promise<CirclePack> {
 
 export function loadEnterprise(): Promise<EnterprisePack> {
   if (!enterprisePromise) {
-    enterprisePromise = fetch(assetUrl("data/enterprise.json")).then((r) => {
-      if (!r.ok) throw new Error("企业展位数据加载失败");
-      return r.json() as Promise<EnterprisePack>;
-    });
+    enterprisePromise = fetch(assetUrl("data/enterprise.json"))
+      .then((r) => {
+        if (!r.ok) throw new Error("企业展位数据加载失败");
+        return r.json() as Promise<EnterprisePack>;
+      })
+      .then((pack) => {
+        if (!pack || !Array.isArray(pack.items)) throw new Error("企业展位数据格式异常");
+        return pack;
+      });
     enterprisePromise.catch(() => {
       enterprisePromise = null;
     });
@@ -140,10 +150,17 @@ export function loadEnterprise(): Promise<EnterprisePack> {
 
 export function loadFinalExtras(): Promise<FinalExtrasPack> {
   if (!extrasPromise) {
-    extrasPromise = fetch(assetUrl("data/final_extras.json")).then((r) => {
-      if (!r.ok) throw new Error("终宣扩展情报加载失败");
-      return r.json() as Promise<FinalExtrasPack>;
-    });
+    extrasPromise = fetch(assetUrl("data/final_extras.json"))
+      .then((r) => {
+        if (!r.ok) throw new Error("终宣扩展情报加载失败");
+        return r.json() as Promise<FinalExtrasPack>;
+      })
+      .then((pack) => {
+        if (!pack || !pack.schedule || !Array.isArray(pack.stampSystems)) {
+          throw new Error("终宣扩展情报格式异常");
+        }
+        return pack;
+      });
     extrasPromise.catch(() => {
       extrasPromise = null;
     });
@@ -573,8 +590,9 @@ export function loadPrimaryZones(): Promise<PrimaryZone[]> {
         if (!r.ok) throw new Error("一级分区多边形加载失败");
         return r.json() as Promise<RawPrimaryZonesPack>;
       })
-      .then((pack) =>
-        pack.zones.map((z) => {
+      .then((pack) => {
+        if (!pack || !Array.isArray(pack.zones)) throw new Error("一级分区多边形格式异常");
+        return pack.zones.map((z) => {
           const hulls = z.polygons.map((ring) => ring.map(([x, y]) => ({ x, y })));
           return {
             id: z.id,
@@ -595,8 +613,8 @@ export function loadPrimaryZones(): Promise<PrimaryZone[]> {
             hulls,
             toneIndex: z.toneIndex
           };
-        })
-      );
+        });
+      });
     primaryZonesPromise.catch(() => {
       primaryZonesPromise = null;
     });
@@ -625,13 +643,14 @@ export function loadBoothBlocks(): Promise<BoothBlock[]> {
         if (!r.ok) throw new Error("摊位占位图加载失败");
         return r.json() as Promise<RawBoothBlocksPack>;
       })
-      .then((pack) =>
-        pack.blocks.map((b) => ({
+      .then((pack) => {
+        if (!pack || !Array.isArray(pack.blocks)) throw new Error("摊位占位图格式异常");
+        return pack.blocks.map((b) => ({
           hall: b.hall,
           kind: b.kind,
           polygon: b.polygon.map(([x, y]) => ({ x, y }))
-        }))
-      );
+        }));
+      });
     boothBlocksPromise.catch(() => {
       boothBlocksPromise = null;
     });

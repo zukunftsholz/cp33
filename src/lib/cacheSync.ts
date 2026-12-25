@@ -48,12 +48,37 @@ export async function fetchRemoteVersion(): Promise<VersionManifest | null> {
   }
 }
 
-/** 仅刷新静态缓存与 SW 数据文件，绝不清除 localStorage 中的用户行程与清单 */
+/** 仅刷新静态缓存与 SW 数据文件，绝不清除 localStorage 中的用户行程与清单。
+ *  先完整拉取并校验 JSON 完整性，全部成功后才更新缓存与刷新页面，防止展馆弱网下销毁可用离线包。 */
 export async function refreshLocalData(): Promise<{ ok: boolean; offline?: boolean }> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return { ok: false, offline: true };
   }
+  const files = [
+    "data/version.json",
+    "data/circles.json",
+    "data/enterprise.json",
+    "data/final_extras.json",
+    "data/booth_blocks.json",
+    "data/primary_zones.json"
+  ];
   try {
+    // 1. 先探测网络并校验全部数据文件可拉取、可解析，失败则完全不动现有离线缓存
+    await Promise.all(
+      files.map(async (f) => {
+        const url = f === "data/version.json" ? `${assetUrl(f)}?t=${Date.now()}` : assetUrl(f);
+        const res = await fetch(url, { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${f}`);
+        const text = await res.text();
+        const parsed: unknown = JSON.parse(text);
+        if (f === "data/version.json") {
+          const v = parsed as Partial<VersionManifest>;
+          if (!v || typeof v.buildId !== "string") throw new Error("Invalid version.json");
+        }
+      })
+    );
+
+    // 2. 确认网络健康且新数据完整后，再更新 SW 与刷新缓存
     if ("serviceWorker" in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
       await Promise.all(regs.map((r) => r.update().catch(() => {})));
@@ -62,24 +87,9 @@ export async function refreshLocalData(): Promise<{ ok: boolean; offline?: boole
       const keys = await caches.keys();
       await Promise.all(keys.map((k) => caches.delete(k)));
     }
-    const files = [
-      "data/version.json",
-      "data/circles.json",
-      "data/enterprise.json",
-      "data/final_extras.json",
-      "data/booth_blocks.json",
-      "data/primary_zones.json"
-    ];
-    await Promise.all(
-      files.map((f) =>
-        fetch(f === "data/version.json" ? `${assetUrl(f)}?t=${Date.now()}` : assetUrl(f), { cache: "reload" }).catch(
-          () => null
-        )
-      )
-    );
     window.location.reload();
     return { ok: true };
   } catch {
-    return { ok: false };
+    return { ok: false, offline: typeof navigator !== "undefined" ? !navigator.onLine : false };
   }
 }

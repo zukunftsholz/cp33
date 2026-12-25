@@ -546,8 +546,9 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           <OfficialMapViewer
             activeKey={officialKey}
             onChangeKey={setOfficialKey}
+            onSwitchTo2D={() => setMapMode("2d")}
             className={cn(
-              "h-full w-full rounded-none p-2 pb-[calc(132px+var(--safe-bottom))] lg:pb-2 lg:pt-16",
+              "h-full w-full rounded-none p-2 pb-[calc(132px+var(--safe-bottom))] lg:pb-2 lg:pt-[108px]",
               sheetSnap === "peek"
                 ? "pt-[calc(114px+var(--safe-top))]"
                 : "pt-[calc(58px+var(--safe-top))]",
@@ -668,7 +669,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => openDrawerTab("plan")}
-            className="state-layer m3e-shape-morph inline-flex items-center gap-1.5 rounded-full px-1 py-0.5 hover:opacity-85"
+            className="state-layer m3e-shape-morph inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-1 py-0.5 hover:opacity-85"
           >
             <Route className="size-3.5 text-primary" aria-hidden="true" />
             <span className="tabular font-extrabold">{plan.scheduled.length} 站</span>
@@ -697,7 +698,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 setCoser(false);
               }
             }}
-            className="state-layer m3e-shape-morph m3e-morph-xs rounded-full bg-secondary-container px-2.5 py-1 text-[11px] font-extrabold text-on-secondary-container active:scale-[0.95]"
+            className="state-layer m3e-shape-morph m3e-morph-xs shrink-0 whitespace-nowrap rounded-full bg-secondary-container px-2.5 py-1 text-[11px] font-extrabold text-on-secondary-container active:scale-[0.95]"
           >
             {channelLabel}
           </button>
@@ -759,11 +760,11 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
         <div className="fixed left-3 top-3 z-20 hidden items-center gap-2 lg:flex">
           <div className="flex items-center gap-1.5 rounded-full bg-surface-lowest/94 p-1.5 pr-2 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/60">
             <BrandMark size={30} />
-            <span className="font-display text-[15px] font-extrabold text-on-surface">循火 CP33</span>
+            <span className="shrink-0 whitespace-nowrap font-display text-[15px] font-extrabold text-on-surface">循火 CP33</span>
             <button
               type="button"
               onClick={() => openDrawerTab("explore")}
-              className="state-layer ml-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-extrabold text-on-primary"
+              className="state-layer ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3 text-[12px] font-extrabold text-on-primary"
             >
               <Search className="size-3.5" aria-hidden="true" /> 找摊
             </button>
@@ -817,7 +818,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setCommandOpen(true)}
                 aria-label="快速命令搜索"
-                className="state-layer inline-flex h-8 items-center gap-1 rounded-full bg-surface-container-high px-2.5 text-[11px] font-bold text-on-surface-variant"
+                className="state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2.5 text-[11px] font-bold text-on-surface-variant"
               >
                 <Search className="size-3.5" aria-hidden="true" />
                 <span>Ctrl K</span>
@@ -844,16 +845,16 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   onClick={() => setPage(t.id)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "state-layer m3e-shape-morph m3e-morph-xs inline-flex h-8 items-center justify-center gap-1 rounded-full text-[12px] font-extrabold active:scale-[0.95]",
+                    "state-layer m3e-shape-morph m3e-morph-xs inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[12px] font-extrabold active:scale-[0.95]",
                     active
                       ? "bg-surface-lowest text-primary shadow-soft"
                       : "text-on-surface-variant hover:text-on-surface"
                   )}
                 >
-                  <Icon className="size-3.5" aria-hidden="true" />
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                   {t.label}
                   {t.id === "plan" && trip.stops.length > 0 && (
-                    <span className="tabular rounded-full bg-primary-container px-1 text-[10px] text-on-primary-container">
+                    <span className="tabular shrink-0 rounded-full bg-primary-container px-1 text-[10px] text-on-primary-container">
                       {trip.stops.length}
                     </span>
                   )}
@@ -864,9 +865,9 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* 抽屉内容区（独立滚动，不影响地图） */}
-        <div id="main-content" className="@container thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+        <main id="main-content" className="@container thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
           {children}
-        </div>
+        </main>
       </aside>
 
       {/* ———— 实时位置状态胶囊（开启定位后显示，支持一键切换 WGS-84 / GCJ-02 火星坐标纠偏） ———— */}
@@ -884,18 +885,18 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           />
           {userGeo.status === "inside" ? (
             <>
-              <span>{userGeo.hall ? `合围区内 · ${userGeo.hall}` : "合围区内"}</span>
-              <span className="tabular font-bold text-on-surface-variant">±{Math.round(userGeo.accuracyM)}m</span>
-              <span className="hidden tabular text-[11px] font-semibold text-on-surface-variant/80 sm:inline">
+              <span className="whitespace-nowrap">{userGeo.hall ? `合围区内 · ${userGeo.hall}` : "合围区内"}</span>
+              <span className="tabular whitespace-nowrap font-bold text-on-surface-variant">±{Math.round(userGeo.accuracyM)}m</span>
+              <span className="hidden tabular whitespace-nowrap text-[11px] font-semibold text-on-surface-variant/80 sm:inline">
                 ({userGeo.wgsLat.toFixed(5)}, {userGeo.wgsLon.toFixed(5)})
               </span>
             </>
           ) : userGeo.status === "outside" ? (
-            <span className="text-on-surface-variant">
+            <span className="whitespace-nowrap text-on-surface-variant">
               合围区外 · 距国展约 {formatVenueDistance(userGeo.distanceToVenueM)}
             </span>
           ) : (
-            <span className="text-on-surface-variant">定位中…</span>
+            <span className="whitespace-nowrap text-on-surface-variant">定位中…</span>
           )}
           <button
             type="button"
@@ -944,7 +945,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {focusedBooth.boothCode && (
-                      <span className="rounded-[8px] bg-primary-container px-2 py-0.5 font-display text-[12px] font-extrabold tabular text-on-primary-container">
+                      <span className="shrink-0 whitespace-nowrap rounded-[8px] bg-primary-container px-2 py-0.5 font-display text-[12px] font-extrabold tabular text-on-primary-container">
                         {focusedBooth.boothCode}
                       </span>
                     )}
@@ -1032,10 +1033,10 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 </button>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-[8px] bg-inverse-surface px-2 py-0.5 font-display text-[12px] font-extrabold text-inverse-on-surface">
+                    <span className="shrink-0 whitespace-nowrap rounded-[8px] bg-inverse-surface px-2 py-0.5 font-display text-[12px] font-extrabold text-inverse-on-surface">
                       {HALLS[selectedHall].name}
                     </span>
-                    <span className="text-[11px] font-bold text-on-surface-variant">
+                    <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-on-surface-variant">
                       已排 {hallStops.length} 站
                     </span>
                   </div>
@@ -1112,7 +1113,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <div className="pointer-events-auto flex w-full items-center gap-2">
+        <div className="pointer-events-auto flex w-full items-center gap-0.5">
           <div className="flex shrink-0 items-center rounded-full bg-surface-lowest/94 p-0.5 shadow-medium backdrop-blur-xl ring-1 ring-outline-variant/55">
             <ButtonGroup
               variant="connected"
@@ -1131,8 +1132,8 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
 
           {mapMode !== "official" && (
-            <div className="no-scrollbar -my-1.5 flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain py-1.5">
-              <div className="ml-auto flex w-max items-center gap-1.5">
+            <div className="no-scrollbar -my-1.5 flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain py-1.5 [mask-image:linear-gradient(to_right,transparent,black_14px,black_calc(100%-14px),transparent)]">
+              <div className="ml-auto flex w-max items-center gap-1.5 px-3.5">
                 <LayerPill active={showZones} onClick={() => handleMobileLayerToggle(setShowZones)}>专区</LayerPill>
                 <LayerPill active={showBooths} onClick={() => handleMobileLayerToggle(setShowBooths)}>摊位</LayerPill>
                 <LayerPill active={showFacilities} onClick={() => handleMobileLayerToggle(setShowFacilities)}>设施</LayerPill>
@@ -1190,11 +1191,11 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             className="mx-auto flex min-h-11 w-full cursor-grab touch-none select-none flex-col items-center justify-center gap-1 active:cursor-grabbing"
           >
             <span className="h-1 w-10 rounded-full bg-outline-variant" aria-hidden="true" />
-            <span className="flex w-full items-center justify-between px-1 text-[12px] font-bold text-on-surface-variant">
-              <span className="tabular font-extrabold text-on-surface">
+            <span className="flex w-full items-center justify-between gap-2 px-1 text-[12px] font-bold text-on-surface-variant">
+              <span className="tabular truncate whitespace-nowrap font-extrabold text-on-surface">
                 {plan.scheduled.length} 站 · {formatDistance(plan.totalDistanceM)} · {formatDuration(plan.totalWalkMin)}
               </span>
-              <span className="inline-flex items-center gap-0.5 text-primary">
+              <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-primary">
                 {sheetSnap === "full" ? "收起" : sheetSnap === "half" ? "全屏" : "展开"}
                 {sheetSnap === "full" ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
               </span>
@@ -1233,11 +1234,6 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
-
-      {/* Quick hidden add button shortcut accessible from CommandPalette; keep layout uncluttered */}
-      <button type="button" onClick={openAdd} className="sr-only">
-        添加自定义地点
-      </button>
     </div>
   );
 }

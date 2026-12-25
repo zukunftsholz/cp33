@@ -214,7 +214,9 @@ export function useMapBoothData(enabled: boolean): MapBoothDataset | null {
       .then((d) => {
         if (alive) setData(d);
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[MapBoothLayer] failed to load booth dataset:", err);
+      });
     return () => {
       alive = false;
     };
@@ -350,7 +352,7 @@ export function isZoneActive(z: PrimaryZone, focusedBooth: FocusedBooth | null):
 function minZoneCountForScale(scale: number): number {
   if (scale < BOOTH_MID_SCALE) return 15;
   if (scale < BOOTH_DEEP_SCALE) return 5;
-  return 2;
+  return 1;
 }
 
 function intersectsBounds(
@@ -390,7 +392,6 @@ export function ZoneHullsSvgLayer({
   const { left, top, width, height, scale } = viewBox;
   const right = left + width;
   const bottom = top + height;
-  const minCount = minZoneCountForScale(scale);
   const overview = scale < BOOTH_MID_SCALE;
   const deep = scale >= BOOTH_DEEP_SCALE;
 
@@ -398,11 +399,9 @@ export function ZoneHullsSvgLayer({
     () =>
       zones.filter((z) => {
         if (z.hulls.length === 0) return false;
-        const active = isZoneActive(z, focusedBooth);
-        if (!active && z.boothCount < minCount) return false;
         return intersectsBounds(z.fullBounds, left, top, right, bottom, 10);
       }),
-    [zones, focusedBooth, minCount, left, top, right, bottom]
+    [zones, left, top, right, bottom]
   );
 
   return (
@@ -412,15 +411,15 @@ export function ZoneHullsSvgLayer({
         const inSelectedHall = selectedHall === z.hall;
         const tone = `var(--zone-${z.toneIndex})`;
         const fillOpacity = active
-          ? 0.24
+          ? 0.34
           : overview
             ? inSelectedHall || !selectedHall
-              ? 0.14
-              : 0.06
+              ? 0.24
+              : 0.12
             : deep
-              ? 0.045
-              : 0.085;
-        const strokeOpacity = active ? 0.92 : overview ? (inSelectedHall || !selectedHall ? 0.56 : 0.22) : deep ? 0.42 : 0.48;
+              ? 0.2
+              : 0.22;
+        const strokeOpacity = active ? 0.95 : overview ? (inSelectedHall || !selectedHall ? 0.65 : 0.28) : deep ? 0.68 : 0.62;
         const strokeW = active ? Math.max(1.2, 2.2 / scale) : Math.max(0.55, 1.15 / scale);
         const interactive = overview || active;
 
@@ -940,7 +939,7 @@ export function ZoneLabelsSvgLayer({
             key={z.id}
             transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}
             role="button"
-            tabIndex={0}
+            tabIndex={-1}
             aria-label={`${z.hall} ${z.name}（${z.boothCount} 摊）`}
             className="pointer-events-auto cursor-pointer outline-none"
             opacity={active ? 1 : overview ? 0.94 : mid ? 0.9 : 0.78}

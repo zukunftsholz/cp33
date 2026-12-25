@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CATALOG } from "../data/pois";
 import { assetUrl } from "../lib/assetUrl";
+import { expandSearchToken, normalizeSearch } from "../lib/search";
 import {
   ALLCPP_WISHLIST_URL,
   FLAG_ALIPAY,
@@ -71,7 +72,9 @@ const ENT_HALL_CHIPS: Array<{ id: string; label: string }> = [
   { id: "8.1H", label: "8.1H" },
   { id: "CPS", label: "CPS" },
   { id: "CPB", label: "CPB" },
-  { id: "CPA", label: "CPA" }
+  { id: "CPA", label: "CPA" },
+  { id: "CPC", label: "CPC" },
+  { id: "CPG", label: "CPG" }
 ];
 
 const CURATED_FILTERS: Array<{ id: CuratedFilter; label: string }> = [
@@ -83,48 +86,8 @@ const CURATED_FILTERS: Array<{ id: CuratedFilter; label: string }> = [
   { id: "inTrip", label: "已在行程" }
 ];
 
-const IP_ALIASES: Record<string, string[]> = {
-  刀剑乱舞: ["沪上刀郎"],
-  鬼灭之刃: ["蓝色彼岸花"],
-  鬼灭: ["蓝色彼岸花"],
-  咒术回战: ["舅舅散步"],
-  文豪野犬: ["名人名言"],
-  世界计划: ["啤酒烧烤"],
-  pjsk: ["啤酒烧烤"],
-  火影忍者: ["一乐面馆"],
-  火影: ["一乐面馆"],
-  夏目友人帐: ["肥猫展示录"],
-  海贼王: ["草帽草鞋闯天涯"],
-  黑塔利亚: ["圆圆的地球"],
-  aph: ["圆圆的地球"],
-  石纪元: ["走近科学"],
-  明日方舟: ["罗德岛", "帝江号"],
-  方舟: ["罗德岛"],
-  原神: ["miHoYo"],
-  崩铁: ["miHoYo", "崩坏"],
-  星穹铁道: ["miHoYo", "崩铁"],
-  绝区零: ["miHoYo"],
-  代号鸢: ["绣衣楼"],
-  如鸢: ["绣衣楼"],
-  恋与深空: ["临空市"],
-  fgo: ["迦勒底"],
-  命运冠位指定: ["迦勒底"],
-  喜人奇妙夜: ["喜上加喜"],
-  京阿尼: ["粳米种植园"],
-  逆转裁判: ["异议！逆转系列"],
-  偶像梦幻祭: ["乐元素", "ES"],
-  蓝色监狱: ["蓝锁"]
-};
-
-function norm(s: string) {
-  return s.toLowerCase().replace(/\s+/g, "");
-}
-
-function expandToken(t: string): string[] {
-  const k = norm(t);
-  const extra = IP_ALIASES[k] ?? [];
-  return [k, ...extra.map(norm)];
-}
+const norm = normalizeSearch;
+const expandToken = expandSearchToken;
 
 function matchesCurated(poi: CatalogPoi, filter: CuratedFilter): boolean {
   switch (filter) {
@@ -204,9 +167,11 @@ export default function ExplorePage() {
   const [circlePack, setCirclePack] = useState<CirclePack | null>(null);
   const [entPack, setEntPack] = useState<EnterprisePack | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setLoadErr(null);
     loadCircles()
       .then((p) => alive && setCirclePack(p))
       .catch((e: Error) => alive && setLoadErr(e.message));
@@ -216,17 +181,17 @@ export default function ExplorePage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [retryTick]);
 
   const allTours = useMemo(() => (circlePack ? buildZoneTours(circlePack.items) : []), [circlePack]);
 
-  // Precompute lowercase search keys once per dataset load instead of allocating 10k strings per keystroke
+  // Precompute normalized search keys once per dataset load instead of allocating 10k strings per keystroke
   const circleSearchKeys = useMemo(
-    () => (circlePack ? circlePack.items.map((r) => `${r[0]} ${r[1]} ${r[2]} ${r[3]}`.toLowerCase()) : []),
+    () => (circlePack ? circlePack.items.map((r) => norm(`${r[0]} ${r[1]} ${r[2]} ${r[3]}`)) : []),
     [circlePack]
   );
   const tourSearchKeys = useMemo(
-    () => allTours.map((t) => `${t.name} ${t.hall} ${t.span}`.toLowerCase()),
+    () => allTours.map((t) => norm(`${t.name} ${t.hall} ${t.span}`)),
     [allTours]
   );
 
@@ -322,7 +287,7 @@ export default function ExplorePage() {
     if (!entPack) return [] as EnterpriseBooth[];
     return entPack.items.filter((b) => {
       if (entFilter !== "all") {
-        if (["CPS", "CPB", "CPA"].includes(entFilter)) {
+        if (["CPS", "CPB", "CPA", "CPC", "CPG"].includes(entFilter)) {
           if (b.series !== entFilter) return false;
         } else if (b.hall !== entFilter) {
           return false;
@@ -330,7 +295,7 @@ export default function ExplorePage() {
       }
       if (entOnlyStamp && !b.stamp) return false;
       if (tokenGroups.length > 0) {
-        const hay = `${b.code} ${b.name} ${b.logos.join(" ")} ${b.tags.join(" ")} ${b.hall} ${b.stamp?.prize ?? ""}`.toLowerCase();
+        const hay = norm(`${b.code} ${b.name} ${b.logos.join(" ")} ${b.tags.join(" ")} ${b.hall} ${b.stamp?.prize ?? ""}`);
         if (!tokenGroups.every((grp) => grp.some((t) => hay.includes(t)))) return false;
       }
       return true;
@@ -509,7 +474,7 @@ export default function ExplorePage() {
                 : "搜摊位号、社团、展商或 IP"
             }
             aria-label="搜索摊位、巡礼专区、社团、企业展位"
-            className="h-11 w-full rounded-full bg-surface-container-high pl-10 pr-10 text-[16px] font-semibold text-on-surface outline-none placeholder:text-on-surface-variant/70 focus-visible:ring-2 focus-visible:ring-primary sm:text-[13.5px]"
+            className="h-11 w-full rounded-full bg-surface-container-high pl-10 pr-10 text-[16px] font-semibold text-on-surface outline-none placeholder:text-on-surface-variant/90 focus-visible:ring-2 focus-visible:ring-primary sm:text-[13.5px]"
           />
           {query && (
             <button
@@ -544,7 +509,7 @@ export default function ExplorePage() {
               type="button"
               onClick={() => setZoneFilter(null)}
               aria-label="清除专区筛选"
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface-lowest/70 px-1.5 py-0.5 text-[10px] font-extrabold text-on-surface hover:bg-surface-lowest"
+              className="state-layer shrink-0 whitespace-nowrap rounded-full bg-surface-lowest/70 px-1.5 py-0.5 text-[10px] font-extrabold text-on-surface hover:bg-surface-lowest"
             >
               清除 <X className="size-2.5" />
             </button>
@@ -560,7 +525,7 @@ export default function ExplorePage() {
                 aria-pressed={hallFilter === c.id}
                 onClick={() => setHallFilter(c.id)}
                 className={cn(
-                  "state-layer relative h-7 rounded-full px-2.5 text-[12px] font-bold transition-colors",
+                  "state-layer relative h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
                   hallFilter === c.id
                     ? "bg-secondary-container text-on-secondary-container"
                     : "bg-surface-container-high text-on-surface-variant"
@@ -574,7 +539,7 @@ export default function ExplorePage() {
               aria-pressed={onlyStamp}
               onClick={() => setOnlyStamp((v) => !v)}
               className={cn(
-                "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[12px] font-bold",
+                "state-layer inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold",
                 onlyStamp ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
               )}
             >
@@ -585,7 +550,7 @@ export default function ExplorePage() {
               aria-pressed={onlyAlipay}
               onClick={() => setOnlyAlipay((v) => !v)}
               className={cn(
-                "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[12px] font-bold",
+                "state-layer inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold",
                 onlyAlipay ? "bg-secondary text-on-secondary" : "bg-surface-container-high text-on-surface-variant"
               )}
             >
@@ -603,7 +568,7 @@ export default function ExplorePage() {
                 aria-pressed={tourHall === c.id}
                 onClick={() => setTourHall(c.id)}
                 className={cn(
-                  "state-layer h-7 rounded-full px-2.5 text-[12px] font-bold transition-colors",
+                  "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold transition-colors",
                   tourHall === c.id
                     ? "bg-secondary-container text-on-secondary-container"
                     : "bg-surface-container-high text-on-surface-variant"
@@ -624,7 +589,7 @@ export default function ExplorePage() {
                 aria-pressed={entFilter === c.id}
                 onClick={() => setEntFilter(c.id)}
                 className={cn(
-                  "state-layer h-7 rounded-full px-2.5 text-[12px] font-bold",
+                  "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold",
                   entFilter === c.id ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-on-surface-variant"
                 )}
               >
@@ -636,7 +601,7 @@ export default function ExplorePage() {
               aria-pressed={entOnlyStamp}
               onClick={() => setEntOnlyStamp((v) => !v)}
               className={cn(
-                "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[12px] font-bold",
+                "state-layer inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold",
                 entOnlyStamp ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"
               )}
             >
@@ -654,7 +619,7 @@ export default function ExplorePage() {
                 aria-pressed={curFilter === f.id}
                 onClick={() => setCurFilter(f.id)}
                 className={cn(
-                  "state-layer h-7 rounded-full px-2.5 text-[12px] font-bold",
+                  "state-layer h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold",
                   curFilter === f.id ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-on-surface-variant"
                 )}
               >
@@ -668,7 +633,7 @@ export default function ExplorePage() {
           <button
             type="button"
             onClick={() => setHallFilter(selectedHall as HallFilter)}
-            className="inline-flex items-center gap-1 rounded-full bg-primary-container/65 px-2.5 py-1 text-[10.5px] font-bold text-on-primary-container"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary-container/65 px-2.5 py-1 text-[10.5px] font-bold text-on-primary-container"
           >
             <MapPin className="size-3" /> 只看当前选中展馆：{selectedHall}
           </button>
@@ -676,8 +641,15 @@ export default function ExplorePage() {
       </div>
 
       {loadErr && (
-        <div className="rounded-[16px] bg-error-container px-3 py-2 text-[12px] font-bold text-on-error-container">
-          加载失败：{loadErr}
+        <div className="flex items-center justify-between gap-2 rounded-[16px] bg-error-container px-3 py-2 text-[12px] font-bold text-on-error-container">
+          <span className="min-w-0 truncate">加载失败：{loadErr}</span>
+          <button
+            type="button"
+            onClick={() => setRetryTick((t) => t + 1)}
+            className="state-layer shrink-0 whitespace-nowrap rounded-full bg-surface-lowest px-2.5 py-1 text-[11px] font-extrabold text-on-surface"
+          >
+            重试
+          </button>
         </div>
       )}
 
@@ -716,7 +688,7 @@ export default function ExplorePage() {
               <button
                 type="button"
                 onClick={() => addTourToTrip(topMatchingTour)}
-                className="state-layer inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-secondary px-3 text-[11px] font-extrabold text-on-secondary"
+                className="state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-secondary px-3 text-[11px] font-extrabold text-on-secondary"
               >
                 <Plus className="size-3" /> 加巡礼
               </button>
@@ -731,11 +703,11 @@ export default function ExplorePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="打开无差别同人站心愿单"
-                className="inline-flex min-h-8 items-center gap-1 text-primary hover:underline"
+                className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap text-primary hover:underline"
               >
-                <Heart className="size-3.5" aria-hidden="true" /> 心愿单
+                <Heart className="size-3.5 shrink-0" aria-hidden="true" /> 心愿单
               </a>
-              <button type="button" onClick={openAdd} className="inline-flex min-h-8 items-center gap-0.5 text-primary hover:underline">
+              <button type="button" onClick={openAdd} className="inline-flex min-h-8 shrink-0 items-center gap-0.5 whitespace-nowrap text-primary hover:underline">
                 <Plus className="size-3.5" /> 手动加摊
               </button>
             </div>
@@ -768,36 +740,14 @@ export default function ExplorePage() {
                           : "bg-surface-container-low hover:bg-surface-container shadow-[inset_0_0_0_1px_var(--md-outline-variant)]"
                       )}
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          focusBooth({
-                            id: `cir-${pos}`,
-                            name,
-                            boothCode: pos,
-                            hall,
-                            u,
-                            v,
-                            gx,
-                            gy,
-                            zone,
-                            category: pos.startsWith("游") ? "special" : "zone",
-                            stampCond: sc,
-                            alipay: (flags & FLAG_ALIPAY) !== 0,
-                            fig10Only: (flags & FLAG_FIG10_ONLY) !== 0,
-                            allcppId: typeof cid === "number" ? cid : undefined,
-                            allcppUrl: cppUrl
-                          })
-                        }
-                        className="min-w-0 flex-1 text-left"
-                      >
+                      <div className="relative min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1">
-                          <span className="rounded-[7px] bg-primary-container px-1.5 py-0.5 font-display text-[11px] font-extrabold tabular text-on-primary-container">
+                          <span className="shrink-0 whitespace-nowrap rounded-[7px] bg-primary-container px-1.5 py-0.5 font-display text-[11px] font-extrabold tabular text-on-primary-container">
                             {pos}
                           </span>
                           <HallChip hall={hall} className="!h-5 !px-1.5 !text-[10px]" />
-                          {(flags & FLAG_STAMP) !== 0 && <span className="text-[10px] font-extrabold text-primary">★</span>}
-                          {(flags & FLAG_ALIPAY) !== 0 && <span className="text-[10px] font-extrabold text-secondary">支</span>}
+                          {(flags & FLAG_STAMP) !== 0 && <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold text-primary">★</span>}
+                          {(flags & FLAG_ALIPAY) !== 0 && <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold text-secondary">支</span>}
                           <a
                             href={cppUrl}
                             target="_blank"
@@ -805,21 +755,45 @@ export default function ExplorePage() {
                             onClick={(e) => e.stopPropagation()}
                             aria-label={`在无差别同人站查看 ${name}`}
                             title={typeof cid === "number" ? "前往无差别同人站社团页" : "在无差别同人站搜索该社团"}
-                            className="inline-flex h-5 items-center gap-0.5 rounded-[7px] bg-surface-container-high px-1.5 text-[10px] font-extrabold text-primary hover:bg-primary-container"
+                            className="relative z-10 inline-flex h-5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[7px] bg-surface-container-high px-1.5 text-[10px] font-extrabold text-primary hover:bg-primary-container"
                           >
                             CPP
                             <ExternalLink className="size-2.5 shrink-0" aria-hidden="true" />
                           </a>
                         </div>
-                        <p className="mt-1 truncate text-[13px] font-extrabold text-on-surface">{name}</p>
-                        {zone && <p className="truncate text-[10.5px] font-medium text-on-surface-variant">{zone}</p>}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            focusBooth({
+                              id: `cir-${pos}`,
+                              name,
+                              boothCode: pos,
+                              hall,
+                              u,
+                              v,
+                              gx,
+                              gy,
+                              zone,
+                              category: pos.startsWith("游") ? "special" : "zone",
+                              stampCond: sc,
+                              alipay: (flags & FLAG_ALIPAY) !== 0,
+                              fig10Only: (flags & FLAG_FIG10_ONLY) !== 0,
+                              allcppId: typeof cid === "number" ? cid : undefined,
+                              allcppUrl: cppUrl
+                            })
+                          }
+                          className="mt-1 block w-full text-left after:absolute after:inset-0 after:content-['']"
+                        >
+                          <p className="truncate text-[13px] font-extrabold text-on-surface">{name}</p>
+                          {zone && <p className="truncate text-[10.5px] font-medium text-on-surface-variant">{zone}</p>}
+                        </button>
+                      </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <button
                           type="button"
                           onClick={() => addCircleToTrip(row, false)}
                           className={cn(
-                            "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[11px] font-extrabold",
+                            "state-layer inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold",
                             existingUid ? "bg-success-container text-on-success-container" : "bg-primary text-on-primary"
                           )}
                         >
@@ -903,14 +877,14 @@ export default function ExplorePage() {
                       >
                         <div className="flex flex-wrap items-center gap-1">
                           <HallChip hall={t.hall} className="!h-5 !px-1.5 !text-[10px]" />
-                          <span className="inline-flex items-center gap-0.5 rounded-[7px] bg-secondary-container px-1.5 py-0.5 text-[10.5px] font-extrabold tabular text-on-secondary-container">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[7px] bg-secondary-container px-1.5 py-0.5 text-[10.5px] font-extrabold tabular text-on-secondary-container">
                             {t.boothCount} 摊
                           </span>
-                          <span className="inline-flex items-center gap-0.5 rounded-[7px] bg-surface-container-high px-1.5 py-0.5 text-[10px] font-bold text-on-surface-variant">
-                            <Timer className="size-2.5" /> 建议 {t.suggestedDwellMin}分
+                          <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[7px] bg-surface-container-high px-1.5 py-0.5 text-[10px] font-bold text-on-surface-variant">
+                            <Timer className="size-2.5 shrink-0" /> 建议 {t.suggestedDwellMin}分
                           </span>
-                          {t.stampCount > 0 && <span className="text-[10px] font-extrabold text-primary">★{t.stampCount}</span>}
-                          {t.alipayCount > 0 && <span className="text-[10px] font-extrabold text-secondary">支{t.alipayCount}</span>}
+                          {t.stampCount > 0 && <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold text-primary">★{t.stampCount}</span>}
+                          {t.alipayCount > 0 && <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold text-secondary">支{t.alipayCount}</span>}
                         </div>
                         <p className="mt-1 truncate text-[13px] font-extrabold text-on-surface">{t.name}</p>
                         {t.span && <p className="truncate text-[10.5px] font-medium text-on-surface-variant">范围：{t.span}</p>}
@@ -920,7 +894,7 @@ export default function ExplorePage() {
                           type="button"
                           onClick={() => addTourToTrip(t, false)}
                           className={cn(
-                            "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[11px] font-extrabold",
+                            "state-layer inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold",
                             existingUid ? "bg-success-container text-on-success-container" : "bg-secondary text-on-secondary"
                           )}
                         >
@@ -939,7 +913,7 @@ export default function ExplorePage() {
                               setVisibleCount(PAGE_STEP);
                               setTab("circles");
                             }}
-                            className="state-layer inline-flex h-5.5 items-center gap-0.5 rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-on-surface hover:bg-secondary-container"
+                            className="state-layer inline-flex h-5.5 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-surface-container-high px-2 text-[10px] font-bold text-on-surface hover:bg-secondary-container"
                           >
                             看摊位
                           </button>
@@ -1010,7 +984,7 @@ export default function ExplorePage() {
                   className="min-w-0 flex-1 text-left"
                 >
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="rounded-[7px] bg-secondary-container px-1.5 py-0.5 font-display text-[11px] font-extrabold tabular text-on-secondary-container">
+                    <span className="shrink-0 whitespace-nowrap rounded-[7px] bg-secondary-container px-1.5 py-0.5 font-display text-[11px] font-extrabold tabular text-on-secondary-container">
                       {b.code}
                     </span>
                     <HallChip hall={b.hall} className="!h-5 !px-1.5 !text-[10px]" />
@@ -1088,11 +1062,11 @@ export default function ExplorePage() {
                   <div className="flex flex-wrap items-center gap-1">
                     <HallChip hall={poi.hall} className="!h-5 !px-1.5 !text-[10px]" />
                     {poi.boothCode && (
-                      <span className="rounded-[6px] bg-surface-container-high px-1.5 py-0.5 text-[10px] font-extrabold text-on-surface">
+                      <span className="shrink-0 whitespace-nowrap rounded-[6px] bg-surface-container-high px-1.5 py-0.5 text-[10px] font-extrabold text-on-surface">
                         {poi.boothCode}
                       </span>
                     )}
-                    <span className="text-[10px] font-bold text-on-surface-variant">{cat.label}</span>
+                    <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-on-surface-variant">{cat.label}</span>
                     {poi.featured && <Sparkles className="size-3 text-tertiary" aria-hidden="true" />}
                   </div>
                   <p className="mt-1 truncate text-[13px] font-extrabold text-on-surface">{poi.name}</p>
@@ -1102,7 +1076,7 @@ export default function ExplorePage() {
                   type="button"
                   onClick={() => (existing ? openEditStop(existing.uid) : addPoi(poi.id))}
                   className={cn(
-                    "state-layer inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold",
+                    "state-layer inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold",
                     st ? "bg-success-container text-on-success-container" : "bg-primary text-on-primary"
                   )}
                 >

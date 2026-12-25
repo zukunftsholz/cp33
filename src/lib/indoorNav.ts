@@ -30,11 +30,12 @@ interface HallGraph {
   hallPoly: Pt[];
   nodes: Pt[];
   adj: GraphEdge[][];
+  mainComp: Uint8Array;
 }
 
 const EPS = 1e-6;
 const CORNER_PUSHES = [0.24, 0.14, 0.08, 0.03];
-const ANCHOR_PUSHES = [0.24, 0.14, 0.06];
+const ANCHOR_PUSHES = [0.42, 0.24, 0.14, 0.06];
 const NARROW_CLEARANCE = 0.6; // half-aisle < 0.6 u => aisle width < ~1.2 u (~1.1 m)
 const NARROW_WEIGHT = 1.24;
 const NODE_DEDUPE_DIST = 0.16;
@@ -321,7 +322,41 @@ function buildHallGraph(hall: KnownHall): HallGraph | null {
     }
   }
 
-  return { blocks, hallPoly, nodes, adj };
+  // Identify largest connected component so snapped aisle points are guaranteed reachable
+  const compId = new Int32Array(nodes.length);
+  compId.fill(-1);
+  let bestComp = -1;
+  let bestSize = 0;
+  let nextComp = 0;
+  const queue: number[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    if (compId[i] !== -1) continue;
+    compId[i] = nextComp;
+    queue.length = 0;
+    queue.push(i);
+    for (let head = 0; head < queue.length; head++) {
+      const u = queue[head];
+      const edges = adj[u];
+      for (let ei = 0; ei < edges.length; ei++) {
+        const v = edges[ei].to;
+        if (compId[v] === -1) {
+          compId[v] = nextComp;
+          queue.push(v);
+        }
+      }
+    }
+    if (queue.length > bestSize) {
+      bestSize = queue.length;
+      bestComp = nextComp;
+    }
+    nextComp++;
+  }
+  const mainComp = new Uint8Array(nodes.length);
+  for (let i = 0; i < nodes.length; i++) {
+    if (compId[i] === bestComp) mainComp[i] = 1;
+  }
+
+  return { blocks, hallPoly, nodes, adj, mainComp };
 }
 
 function getHallGraph(hall: KnownHall): HallGraph | null {
@@ -334,8 +369,19 @@ function getHallGraph(hall: KnownHall): HallGraph | null {
   return g ?? null;
 }
 
-/** Snap a point inside one or more booth blocks to the nearest free aisle point right outside the block face. */
-function snapToAisle(p: Pt, blocks: ObstaclePoly[], hallPoly: Pt[]): Pt {
+function canReachMainGraph(pt: Pt, graph: HallGraph): boolean {
+  const { nodes, mainComp, blocks, hallPoly } = graph;
+  for (let i = 0; i < nodes.length; i++) {
+    if (mainComp[i] === 1 && isSegmentFree(pt, nodes[i], blocks, hallPoly)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Snap a point inside a booth block or trapped seam to the nearest free aisle point connected to the main visibility graph. */
+function snapToAisle(p: Pt, graph: HallGraph): Pt {
+  const { blocks, hallPoly, nodes, mainComp } = graph;
   const containing: ObstaclePoly[] = [];
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
@@ -343,48 +389,64 @@ function snapToAisle(p: Pt, blocks: ObstaclePoly[], hallPoly: Pt[]): Pt {
     if (p.x < bd.minX - 0.02 || p.x > bd.maxX + 0.02 || p.y < bd.minY - 0.02 || p.y > bd.maxY + 0.02) continue;
     if (pointInPolygon(p, blk.poly)) containing.push(blk);
   }
-  if (containing.length === 0) return p;
+  if (containing.length === 0 && canReachMainGraph(p, graph)) return p;
 
   let best: Pt | null = null;
   let bestDistSq = Infinity;
-  for (let bi = 0; bi < containing.length; bi++) {
-    const poly = containing[bi].poly;
-    const n = poly.length;
-    for (let i = 0, j = n - 1; i < n; j = i++) {
-      const c = poly[j];
-      const d = poly[i];
-      const ex = d.x - c.x;
-      const ey = d.y - c.y;
-      const eLen = Math.hypot(ex, ey);
-      if (eLen < 1e-4) continue;
-      const nx = ey / eLen;
-      const ny = -ex / eLen;
-      const q = closestPointOnSeg(p.x, p.y, c.x, c.y, d.x, d.y);
-      for (let k = 0; k < ANCHOR_PUSHES.length; k++) {
-        const push = ANCHOR_PUSHES[k];
-        const cand = { x: q.x + nx * push, y: q.y + ny * push };
-        if (!pointInPolygon(cand, hallPoly)) continue;
-        if (pointInsideOrNearAny(cand, blocks, 0.015)) continue;
-        const dSq = (cand.x - p.x) ** 2 + (cand.y - p.y) ** 2;
-        if (dSq < bestDistSq) {
+  if (containing.length > 0) {
+    for (let bi = 0; bi < containing.length; bi++) {
+      const poly = containing[bi].poly;
+      const n = poly.length;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const c = poly[j];
+        const d = poly[i];
+        const ex = d.x - c.x;
+        const ey = d.y - c.y;
+        const eLen = Math.hypot(ex, ey);
+        if (eLen < 1e-4) continue;
+        const nx = ey / eLen;
+        const ny = -ex / eLen;
+        const q = closestPointOnSeg(p.x, p.y, c.x, c.y, d.x, d.y);
+        for (let k = 0; k < ANCHOR_PUSHES.length; k++) {
+          const push = ANCHOR_PUSHES[k];
+          const cand = { x: q.x + nx * push, y: q.y + ny * push };
+          if (!pointInPolygon(cand, hallPoly)) continue;
+          if (pointInsideOrNearAny(cand, blocks, 0.015)) continue;
+          const dSq = (cand.x - p.x) ** 2 + (cand.y - p.y) ** 2;
+          if (dSq >= bestDistSq) continue;
+          if (!canReachMainGraph(cand, graph)) continue;
           bestDistSq = dSq;
           best = cand;
+          break;
         }
-        break;
       }
     }
+    if (best) return best;
   }
-  if (best) return best;
 
-  // Radial fallback for tightly enclosed seam points
-  for (let r = 0.4; r <= 4.5; r += 0.35) {
+  // Radial fallback for tightly enclosed seam points (inside or outside a block)
+  for (let r = 0.4; r <= 8.0; r += 0.4) {
     for (let k = 0; k < 16; k++) {
       const ang = (k * Math.PI) / 8;
       const cand = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
-      if (pointInPolygon(cand, hallPoly) && !pointInsideOrNearAny(cand, blocks, 0.015)) return cand;
+      if (!pointInPolygon(cand, hallPoly)) continue;
+      if (pointInsideOrNearAny(cand, blocks, 0.015)) continue;
+      if (canReachMainGraph(cand, graph)) return cand;
     }
   }
-  return p;
+
+  // Final guaranteed-reachable fallback: nearest node in the main connected component
+  let nearestNode: Pt | null = null;
+  let nearestSq = Infinity;
+  for (let i = 0; i < nodes.length; i++) {
+    if (mainComp[i] !== 1) continue;
+    const dSq = (nodes[i].x - p.x) ** 2 + (nodes[i].y - p.y) ** 2;
+    if (dSq < nearestSq) {
+      nearestSq = dSq;
+      nearestNode = nodes[i];
+    }
+  }
+  return nearestNode ?? p;
 }
 
 /** Tiny binary min-heap for A* search over visibility graph. */
@@ -545,8 +607,8 @@ export function findIndoorPath(hall: KnownHall, a: Pt, b: Pt): { points: Pt[]; c
   if (Math.hypot(b.x - a.x, b.y - a.y) < 0.05) {
     result = { points: [a], cost: 0 };
   } else {
-    const sa = snapToAisle(a, graph.blocks, graph.hallPoly);
-    const sb = snapToAisle(b, graph.blocks, graph.hallPoly);
+    const sa = snapToAisle(a, graph);
+    const sb = snapToAisle(b, graph);
     if (isSegmentFree(sa, sb, graph.blocks, graph.hallPoly)) {
       const pts = dedupePts([a, sa, sb, b]);
       result = { points: pts, cost: polylineLengthM(pts) };
