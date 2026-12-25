@@ -1098,6 +1098,8 @@ export default function ExplorePage() {
                         hall: poi.hall,
                         u: poi.u,
                         v: poi.v,
+                        gx: poi.gx,
+                        gy: poi.gy,
                         zone: poi.subtitle,
                         category: poi.category,
                         poiId: poi.id

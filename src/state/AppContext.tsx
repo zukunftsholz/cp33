@@ -930,7 +930,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadSample = useCallback(() => {
     const sample = orderedSample();
     setTripState(sample);
-    showToast("已载入示例行程（8 个官方已官宣展位）", { tone: "success" });
+    showToast("已载入示例行程（7 个终宣实测官方展位与活动）", { tone: "success" });
   }, [showToast]);
 
   const importTrip = useCallback(

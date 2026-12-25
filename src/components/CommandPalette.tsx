@@ -218,7 +218,7 @@ export function CommandPalette() {
         key: "act-sample",
         kind: "action",
         label: "载入示例行程",
-        hint: "8 个官方已官宣展位",
+        hint: "7 个终宣实测官方展位与活动",
         icon: Sparkles,
         keywords: "示例 样例 sample 重置",
         run: () => {

@@ -121,6 +121,9 @@ export interface CatalogPoi {
   /** 仅用于少数已明确馆内相对位置的条目 */
   u?: number;
   v?: number;
+  /** 像素实测并仿射标定后的全局底图坐标（优先于 u/v） */
+  gx?: number;
+  gy?: number;
 }
 
 export interface TripState {
