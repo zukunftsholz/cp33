@@ -39,4 +39,9 @@
   - B 站作者主页使用 `toy.navigate({ type: "space", id: "262859" })`；
   - 本地官方参考图通过应用内弹窗预览（`openInAppImage`），不再 `target="_blank"` 打开新标签；
   - 外部来源 / AllCPP / 微博等链接一律改为复制链接 + Toast 提示，**严禁保留任何 `<a target="_blank">` 或 `window.open(...)`**。
-  - 日常同步：`main` 更新后通过 `git checkout toy && git merge main` 合并，再用 `BUILD_TARGET=toy` 构建并打包上传。
+  - 日常同步：在 `main` 开发并发布 Pages 后，执行以下命令同步并重新构建 Toy 专包：
+    ```powershell
+    git checkout toy; git merge main
+    $env:BUILD_TARGET="toy"; npx vite build; Remove-Item env:BUILD_TARGET
+    ```
+    随后剔除 Pages 专属文件并使用 POSIX 正斜杠 `/` 压缩 `dist-toy/` 内容上传。
