@@ -39,9 +39,19 @@
   - B 站作者主页使用 `toy.navigate({ type: "space", id: "262859" })`；
   - 本地官方参考图通过应用内弹窗预览（`openInAppImage`），不再 `target="_blank"` 打开新标签；
   - 外部来源 / AllCPP / 微博等链接一律改为复制链接 + Toast 提示，**严禁保留任何 `<a target="_blank">` 或 `window.open(...)`**。
-  - 日常同步：在 `main` 开发并发布 Pages 后，执行以下命令同步并重新构建 Toy 专包：
+- **远端存放约定（方案 2：`refs/builds/toy`）**：
+  - 为避免 GitHub 首页持续弹出将 `toy` 合并进 `main` 的 “Compare & pull request” 提示，**禁止推送 `refs/heads/toy`**，统一推送至自定义非分支 ref `refs/builds/toy`：
+    ```powershell
+    git push origin toy:refs/builds/toy
+    ```
+  - 在新设备或重新克隆后恢复本地 `toy` 分支：
+    ```powershell
+    git fetch origin refs/builds/toy:toy
+    ```
+  - 日常同步与构建流程：在 `main` 开发并发布 Pages 后，执行：
     ```powershell
     git checkout toy; git merge main
     $env:BUILD_TARGET="toy"; npx vite build; Remove-Item env:BUILD_TARGET
+    git push origin toy:refs/builds/toy
     ```
     随后剔除 Pages 专属文件并使用 POSIX 正斜杠 `/` 压缩 `dist-toy/` 内容上传。
