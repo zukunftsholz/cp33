@@ -13,11 +13,14 @@ const BUILT_AT = new Date().toISOString();
 function injectToySdkPlugin(): Plugin {
   return {
     name: "cp33-inject-toy-sdk",
-    transformIndexHtml(html) {
-      return html.replace(
-        "</head>",
-        '    <script src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>\n  </head>'
-      );
+    transformIndexHtml() {
+      return [
+        {
+          tag: "script",
+          attrs: { src: "//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js" },
+          injectTo: "head-prepend"
+        }
+      ];
     }
   };
 }
