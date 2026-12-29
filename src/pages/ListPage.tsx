@@ -190,7 +190,7 @@ function AddCheckRow({
         maxLength={60}
         placeholder={placeholder}
         aria-label={group === "docs" ? "添加自定义证件/票务准备项" : "添加自定义随身物品"}
-        className="m3-input !min-h-11 !rounded-full !text-[13px]"
+        className="m3-input min-w-0 flex-1 !min-h-11 !rounded-full !text-[13px]"
       />
       <Button type="submit" variant="tonal" size="md" leadingIcon={<Plus />} disabled={!value.trim()} className="shrink-0">
         添加
@@ -647,7 +647,7 @@ export default function ListPage() {
                   <label htmlFor="budget-cap" className="text-[12px] font-extrabold">
                     设置预算上限（¥）
                   </label>
-                  <div className="mt-2 flex items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <input
                       id="budget-cap"
                       data-autofocus
@@ -664,14 +664,16 @@ export default function ListPage() {
                         if (e.key === "Enter") saveCap();
                         if (e.key === "Escape") setEditingCap(false);
                       }}
-                      className="m3-input tabular !min-h-11 !rounded-full !bg-surface-lowest !text-[15px] !font-bold"
+                      className="m3-input tabular min-w-[7.5rem] flex-1 !min-h-10 !rounded-full !bg-surface-lowest !text-[15px] !font-bold"
                     />
-                    <Button variant="filled" size="md" onClick={saveCap} className="shrink-0">
-                      保存
-                    </Button>
-                    <Button variant="text" size="md" onClick={() => setEditingCap(false)} className="shrink-0">
-                      取消
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button variant="filled" size="sm" onClick={saveCap} className="shrink-0 whitespace-nowrap">
+                        保存
+                      </Button>
+                      <Button variant="text" size="sm" onClick={() => setEditingCap(false)} className="shrink-0 whitespace-nowrap">
+                        取消
+                      </Button>
+                    </div>
                   </div>
                   {capError && (
                     <p className="mt-1.5 text-[11.5px] font-bold" role="alert">

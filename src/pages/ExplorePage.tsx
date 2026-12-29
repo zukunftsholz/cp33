@@ -1051,7 +1051,7 @@ export default function ExplorePage() {
                     type="button"
                     onClick={() => addEnterpriseToTrip(b, false)}
                     className={cn(
-                      "state-layer inline-flex h-7 items-center gap-0.5 rounded-full px-2.5 text-[11px] font-extrabold",
+                      "state-layer inline-flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold",
                       existingUid ? "bg-success-container text-on-success-container" : "bg-primary text-on-primary"
                     )}
                   >

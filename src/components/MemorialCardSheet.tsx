@@ -199,8 +199,8 @@ export function MemorialCardSheet() {
             <SegmentedControl
               options={[
                 { value: "both", label: "双日合集" },
-                { value: "day1", label: "Day 1 · 12.26" },
-                { value: "day2", label: "Day 2 · 12.27" }
+                { value: "day1", label: "12.26 日" },
+                { value: "day2", label: "12.27 日" }
               ]}
               value={scope}
               onChange={(v) => setScope(v as AttendMode)}
