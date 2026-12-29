@@ -721,28 +721,14 @@ export const COMMERCIAL_RING = ["B","C","D","A"].map((id,i) => {
     ...arc(HUB_RING.plaza,a+59,a+31,8),...arc(HUB_RING.inner,a+31,a+12,6)], labelPos:polar(64,a+45) };
 });
 /**
- * 中央商业内环体块（BW 经验修正）：商业内环不是不可穿越的整圈实体，体块之间有轴线开口，
- * 每块中间也留有门洞，可经门洞 / 中央广场穿行。为保留标签与索引，`COMMERCIAL_RING` 仍表示 4 个逻辑块；
- * 实际障碍、2D/3D 渲染使用按门洞拆开的 8 个 `COMMERCIAL_RING_BUILDINGS`（门洞位于每块中心角 ±8°，总宽 16°）。
+ * 中央商业内环体块：4 块连续象限环楼（保留正北/正东/正南/正西四条主轴通道开口，
+ * 1:30、4:30、7:30、10:30 对角方向连续闭合），同时用于 2D/3D 渲染与物理障碍避障。
  */
-export const COMMERCIAL_RING_BUILDINGS = (["B","C","D","A"] as const).flatMap((id, i) => {
-  const a = i * 90;
-  const half = 8;
-  const left = ensureClockwise([
-    ...arc(HUB_RING.outer, a + 7.8, a + 45 - half, 14),
-    ...arc(HUB_RING.plaza, a + 45 - half, a + 31, 4),
-    ...arc(HUB_RING.inner, a + 31, a + 12, 6)
-  ]);
-  const right = ensureClockwise([
-    ...arc(HUB_RING.outer, a + 45 + half, a + 82.2, 14),
-    ...arc(HUB_RING.inner, a + 78, a + 59, 6),
-    ...arc(HUB_RING.plaza, a + 59, a + 45 + half, 4)
-  ]);
-  return [
-    { id: id + "1", polygon: left, labelPos: polar(64, a + 45 - half - 5) },
-    { id: id + "2", polygon: right, labelPos: polar(64, a + 45 + half + 5) }
-  ];
-});
+export const COMMERCIAL_RING_BUILDINGS = COMMERCIAL_RING.map((b) => ({
+  id: b.id,
+  polygon: ensureClockwise(b.polygon),
+  labelPos: b.labelPos
+}));
 // Commercial frontages 1–8 are covered, walkable connectors at this level.
 export const ARCADES = HALL_ORDER.slice(0,8).map((id,i) => {
   const wall = FLOOR_OUTLINES[id];

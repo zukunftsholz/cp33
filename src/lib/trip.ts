@@ -13,11 +13,19 @@ import {
   PRIORITY_META,
   type RoutePlan
 } from "./planner";
-import type { Stop, TripState } from "../types";
+import type { AttendMode, DayId, Stop, TripState } from "../types";
 
 export const TRIP_STORAGE_KEY = "cp33-trip-v2";
+export const TRIPS_BY_DAY_STORAGE_KEY = "cp33-trips-by-day-v1";
 export const CHECKLIST_STORAGE_KEY = "cp33-checklist-v2";
 export const THEME_STORAGE_KEY = "cp33-theme";
+
+export interface StoredTripsByDay {
+  activeDay: DayId;
+  attendMode: AttendMode;
+  days: Record<DayId, TripState>;
+  migratedFromV2?: boolean;
+}
 
 const VALID_HALLS = new Set(["1.1H", "2.1H", "3H", "4.1H", "5.1H", "6.1H", "7.1H", "8.1H", "NH", "TBD"]);
 const VALID_CATEGORIES = new Set(["enterprise", "zone", "stage", "special", "service", "custom"]);
@@ -121,6 +129,7 @@ export function sanitizeStop(raw: unknown): Stop | null {
     budget: sanitizeBudget(r.budget),
     custom: r.custom === true || !poiId,
     hot: r.hot === true ? true : undefined,
+    visited: r.visited === true ? true : undefined,
     isTour: r.isTour === true ? true : undefined,
     tourBoothCount:
       typeof r.tourBoothCount === "number" && Number.isFinite(r.tourBoothCount) && r.tourBoothCount > 0
@@ -187,17 +196,21 @@ export function sanitizeTrip(raw: unknown): TripState | null {
 
 const LEGACY_SAMPLE_IDS = new Set(["mem-admin", "mem-stage", "bundle-pickup", "startou", "scifi-city", "hello-light"]);
 
+function upgradeLegacySample(trip: TripState, day: DayId): TripState {
+  if (trip.isSample && trip.stops.some((s) => s.poiId && LEGACY_SAMPLE_IDS.has(s.poiId))) {
+    const upgraded = createSampleTrip(day);
+    upgraded.stops = optimizeStopOrder(upgraded.stops, upgraded.orderMode, upgraded.origin, upgraded);
+    return upgraded;
+  }
+  return { ...trip, day };
+}
+
 export function loadStoredTrip(): TripState | null {
   try {
     const raw = localStorage.getItem(TRIP_STORAGE_KEY);
     if (!raw) return null;
     const trip = sanitizeTrip(JSON.parse(raw));
-    if (trip && trip.isSample && trip.stops.some((s) => s.poiId && LEGACY_SAMPLE_IDS.has(s.poiId))) {
-      const upgraded = createSampleTrip();
-      upgraded.stops = optimizeStopOrder(upgraded.stops, upgraded.orderMode, upgraded.origin, upgraded);
-      return upgraded;
-    }
-    return trip;
+    return trip ? upgradeLegacySample(trip, trip.day) : null;
   } catch {
     return null;
   }
@@ -208,6 +221,105 @@ export function saveStoredTrip(trip: TripState) {
     localStorage.setItem(TRIP_STORAGE_KEY, JSON.stringify(trip));
   } catch {
     /* 存储不可用时静默降级为内存状态 */
+  }
+}
+
+export function sanitizeStoredTrips(raw: unknown): StoredTripsByDay | null {
+  if (!raw || typeof raw !== "object") return null;
+  const parsed = raw as Partial<{
+    activeDay: unknown;
+    attendMode: unknown;
+    migratedFromV2: unknown;
+    days: Partial<Record<DayId, unknown>>;
+  }>;
+  if (!parsed.days || typeof parsed.days !== "object") return null;
+  const rawD1 = sanitizeTrip(parsed.days.day1);
+  const rawD2 = sanitizeTrip(parsed.days.day2);
+  const day1 = rawD1 ? upgradeLegacySample(rawD1, "day1") : createEmptyTrip("day1");
+  const day2 = rawD2 ? upgradeLegacySample(rawD2, "day2") : createEmptyTrip("day2");
+  const rawActive: DayId = parsed.activeDay === "day2" ? "day2" : "day1";
+  const attendMode: AttendMode =
+    parsed.attendMode === "day1" || parsed.attendMode === "day2" || parsed.attendMode === "both"
+      ? parsed.attendMode
+      : day1.stops.length > 0 && day2.stops.length > 0
+        ? "both"
+        : rawActive;
+  const activeDay: DayId = attendMode === "both" ? rawActive : attendMode;
+  return {
+    activeDay,
+    attendMode,
+    days: { day1, day2 },
+    migratedFromV2: parsed.migratedFromV2 === true
+  };
+}
+
+export function loadStoredTrips(): StoredTripsByDay | null {
+  let loaded: StoredTripsByDay | null = null;
+  try {
+    const raw = localStorage.getItem(TRIPS_BY_DAY_STORAGE_KEY);
+    if (raw) {
+      loaded = sanitizeStoredTrips(JSON.parse(raw));
+    }
+  } catch {
+    /* fallback to legacy single-trip key */
+  }
+  const legacy = loadStoredTrip();
+  if (loaded) {
+    // 兼容旧标签页 / 回滚场景：若新键尚未完成迁移且双日为空，但旧键仍有用户站点，自动回收
+    if (
+      !loaded.migratedFromV2 &&
+      loaded.days.day1.stops.length === 0 &&
+      loaded.days.day2.stops.length === 0 &&
+      legacy &&
+      legacy.stops.length > 0 &&
+      !legacy.isSample
+    ) {
+      const targetDay: DayId = legacy.day === "day2" ? "day2" : "day1";
+      return {
+        activeDay: targetDay,
+        attendMode: targetDay,
+        migratedFromV2: true,
+        days: {
+          day1: targetDay === "day1" ? { ...legacy, day: "day1" } : loaded.days.day1,
+          day2: targetDay === "day2" ? { ...legacy, day: "day2" } : loaded.days.day2
+        }
+      };
+    }
+    return loaded;
+  }
+  if (!legacy) return null;
+  const activeDay: DayId = legacy.day === "day2" ? "day2" : "day1";
+  const otherDay: DayId = activeDay === "day1" ? "day2" : "day1";
+  return {
+    activeDay,
+    attendMode: activeDay,
+    migratedFromV2: true,
+    days: {
+      day1: activeDay === "day1" ? legacy : createEmptyTrip(otherDay),
+      day2: activeDay === "day2" ? legacy : createEmptyTrip(otherDay)
+    }
+  };
+}
+
+export function saveStoredTrips(store: StoredTripsByDay) {
+  let wroteV1 = false;
+  try {
+    localStorage.setItem(TRIPS_BY_DAY_STORAGE_KEY, JSON.stringify({ ...store, migratedFromV2: true }));
+    wroteV1 = true;
+  } catch {
+    /* 存储受限 / 配额不足时继续尝试写入旧键兜底 */
+  }
+  const active = store.days[store.activeDay];
+  if (active.stops.length > 0) {
+    // 仅当当前日有站点时镜像到旧键，避免切换到空日期覆盖旧版备份
+    saveStoredTrip(active);
+  } else if (!wroteV1) {
+    // 若新键写入失败，至少兜底保留另一天有站点的行程
+    const otherDay: DayId = store.activeDay === "day1" ? "day2" : "day1";
+    const other = store.days[otherDay];
+    if (other.stops.length > 0) {
+      saveStoredTrip(other);
+    }
   }
 }
 
@@ -275,6 +387,7 @@ export function compactTripForShare(trip: TripState): unknown {
         l: stop.custom ? stop.sourceLabel : undefined,
         q: stop.custom ? stop.sourceUrl : undefined,
         ht: stop.hot ? 1 : undefined,
+        vs: stop.visited ? 1 : undefined,
         tr: stop.isTour ? 1 : undefined,
         tb: stop.tourBoothCount,
         ts: stop.tourSpan
@@ -313,6 +426,7 @@ export function uncompactTrip(raw: unknown): unknown {
       sourceUrl: s.q,
       custom: !s.i,
       hot: s.ht === 1 || s.ht === true ? true : undefined,
+      visited: s.vs === 1 || s.vs === true ? true : undefined,
       isTour: s.tr === 1 || s.tr === true ? true : undefined,
       tourBoothCount: s.tb,
       tourSpan: s.ts
@@ -403,10 +517,15 @@ export function tripSummaryText(trip: TripState, plan: RoutePlan): string {
         const inTxt = leg.gateIn ? `${gateDirection(leg.gateIn)} 入` : "";
         via = `（${outTxt}${inTxt ? ` → ${inTxt}` : ""}）`;
       }
+      const visitedTag = s.stop.visited ? " [✓已逛]" : "";
       lines.push(
-        `${String(s.order).padStart(2, "0")}. ${formatHHMM(s.startMin)}–${formatHHMM(s.endMin)}｜${s.stop.name}${s.stop.boothCode ? `｜${s.stop.boothCode}` : ""}${w} · ${PRIORITY_META[s.stop.priority].label}${via}`
+        `${String(s.order).padStart(2, "0")}. ${formatHHMM(s.startMin)}–${formatHHMM(s.endMin)}｜${s.stop.name}${s.stop.boothCode ? `｜${s.stop.boothCode}` : ""}${w} · ${PRIORITY_META[s.stop.priority].label}${via}${visitedTag}`
       );
     });
+    const visitedCount = trip.stops.filter((s) => s.visited).length;
+    if (visitedCount > 0) {
+      lines.push(`✅ 已打卡 ${visitedCount} / ${trip.stops.length} 站`);
+    }
     lines.push("");
     if (plan.returnLeg) {
       const gate = plan.returnLeg.gateOut;
@@ -424,7 +543,7 @@ export function tripSummaryText(trip: TripState, plan: RoutePlan): string {
     lines.push(`📍 待定位：${plan.unplaced.map((s) => s.name).join("、")}`);
   }
   lines.push("");
-  lines.push("非官方工具 · 循火 CP33（数据基于 2026-12-24 终宣与官方单馆图，并核验至 2026-12-26；步行耗时为估算）。");
+  lines.push("非官方工具 · 循火 CP33 v0.2.33-final（闭幕归档终版 · 基于 2026-12-24 终宣与官方单馆图，展期核验截至 2026-12-26）。");
   return lines.join("\n");
 }
 

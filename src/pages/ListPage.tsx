@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   Backpack,
   BatteryCharging,
   Check,
@@ -26,11 +27,11 @@ import { TICKETS } from "../data/event";
 import { ORIGINS } from "../data/map";
 import {
   BUDGET_META,
-  budgetSummary,
+  combinedBudgetSummary,
   formatHHMM
 } from "../lib/planner";
 import { useApp } from "../state/AppContext";
-import type { BudgetCategory, Stop } from "../types";
+import type { AttendMode, BudgetCategory, DayId, Stop } from "../types";
 import {
   Badge,
   Button,
@@ -38,6 +39,7 @@ import {
   IconButton,
   ProgressBar,
   ProgressRing,
+  SegmentedControl,
   cn
 } from "../components/ui";
 
@@ -199,10 +201,12 @@ function AddCheckRow({
 
 function BudgetRow({
   stop,
+  dayBadge,
   onTogglePaid,
   onEdit
 }: {
   stop: Stop;
+  dayBadge?: string;
   onTogglePaid: () => void;
   onEdit: () => void;
 }) {
@@ -214,7 +218,14 @@ function BudgetRow({
         {meta.emoji}
       </span>
       <button type="button" onClick={onEdit} className="min-w-0 flex-1 rounded-lg text-left">
-        <span className="block truncate text-[13px] font-bold text-on-surface hover:text-primary">{stop.name}</span>
+        <span className="flex items-center gap-1.5">
+          {dayBadge && (
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-primary-container px-1.5 py-0.5 font-display text-[9.5px] font-extrabold leading-none text-on-primary-container">
+              {dayBadge}
+            </span>
+          )}
+          <span className="block truncate text-[13px] font-bold text-on-surface hover:text-primary">{stop.name}</span>
+        </span>
         <span className="mt-0.5 block truncate text-[11px] font-semibold text-on-surface-variant">
           {meta.label}
           {stop.hall !== "TBD" ? " · 已定位" : " · 待定位"}
@@ -243,15 +254,21 @@ function BudgetRow({
 export default function ListPage() {
   const {
     trip,
+    tripsByDay,
+    attendMode,
+    setAttendMode,
     plan,
+    plansByDay,
+    setDay,
     checklist,
     toggleCheck,
     removeCustomCheck,
     resetChecklist,
     openEditStop,
-    updateStop,
+    updateStopForDay,
     setPage,
-    openShare
+    openShare,
+    openMemorial
   } = useApp();
 
   const [cap, setCap] = useState<number | null>(loadCap);
@@ -289,7 +306,22 @@ export default function ListPage() {
   const readiness = totalCheckCount > 0 ? Math.round((checkedCount / totalCheckCount) * 100) : 0;
   const criticalLeft = ["doc-id", "doc-ticket"].filter((id) => !checklist.checked[id]).length;
 
-  const summary = useMemo(() => budgetSummary(trip.stops, trip.ticket), [trip.stops, trip.ticket]);
+  const activeDays: DayId[] = useMemo(
+    () => (attendMode === "both" ? ["day1", "day2"] : [attendMode]),
+    [attendMode]
+  );
+
+  const summary = useMemo(
+    () =>
+      combinedBudgetSummary(
+        activeDays.map((d) => ({
+          day: d,
+          stops: tripsByDay[d].stops,
+          ticket: tripsByDay[d].ticket
+        }))
+      ),
+    [activeDays, tripsByDay]
+  );
   const paidTotal = summary.boughtTotal;
   const unpaidTotal = Math.max(0, summary.plannedTotal - paidTotal);
   const paidPct = summary.plannedTotal > 0 ? Math.round((paidTotal / summary.plannedTotal) * 100) : 0;
@@ -334,10 +366,13 @@ export default function ListPage() {
             行前清单 & 预算
           </h1>
           <p className="mt-1 text-[12.5px] leading-relaxed text-on-surface-variant">
-            全部保存在本机，离线可用。
+            展后战利品核账与复盘 · 全部保存在本机，离线可用。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="tonal" size="sm" leadingIcon={<Award />} onClick={openMemorial}>
+            纪念卡
+          </Button>
           <Button variant="outlined" size="sm" leadingIcon={<Printer />} onClick={openShare}>
             分享 / 导出
           </Button>
@@ -351,6 +386,18 @@ export default function ListPage() {
             重置清单
           </Button>
         </div>
+        <SegmentedControl
+          options={[
+            { value: "day1", label: "仅 12.26" },
+            { value: "day2", label: "仅 12.27" },
+            { value: "both", label: "两天都去" }
+          ]}
+          value={attendMode}
+          onChange={(v) => setAttendMode(v as AttendMode)}
+          ariaLabel="选择参展天数"
+          size="sm"
+          fullWidth
+        />
       </header>
 
       {/* 顶部摘要 */}
@@ -387,11 +434,23 @@ export default function ListPage() {
         <div className="rounded-[28px] bg-surface-low p-5 shadow-soft shadow-[inset_0_0_0_1px_var(--md-outline-variant)]">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="whitespace-nowrap text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">现场速览</p>
+              <p className="whitespace-nowrap text-[11.5px] font-bold uppercase tracking-wide text-on-surface-variant">
+                {attendMode === "both" ? "双日速览" : "现场速览"}
+              </p>
               <p className="mt-1 whitespace-nowrap font-display text-[23px] font-extrabold leading-none tabular text-on-surface">
-                {plan.scheduled.length} 站
-                <span className="mx-1.5 text-outline">·</span>
-                {plan.returnMin !== null ? formatHHMM(plan.returnMin) : "--:--"}
+                {attendMode === "both" ? (
+                  <>
+                    {plansByDay.day1.scheduled.length + plansByDay.day2.scheduled.length} 站
+                    <span className="mx-1.5 text-outline">·</span>
+                    {plansByDay.day1.totalWalkMin + plansByDay.day2.totalWalkMin} 分
+                  </>
+                ) : (
+                  <>
+                    {plan.scheduled.length} 站
+                    <span className="mx-1.5 text-outline">·</span>
+                    {plan.returnMin !== null ? formatHHMM(plan.returnMin) : "--:--"}
+                  </>
+                )}
               </p>
             </div>
             <span className="grid size-10 shrink-0 place-items-center rounded-[16px] bg-secondary-container text-on-secondary-container">
@@ -399,14 +458,27 @@ export default function ListPage() {
             </span>
           </div>
           <p className="mt-2 text-[11.5px] font-semibold leading-relaxed text-on-surface-variant">
-            {plan.scheduled.length > 0
-              ? `预计 ${plan.returnMin !== null ? formatHHMM(plan.returnMin) : "--:--"} 回到${ORIGINS[plan.origin].short} · 步行 ${plan.totalWalkMin} 分钟`
-              : "还没有可定位的站点，去行程页添加展位吧。"}
+            {attendMode === "both"
+              ? `Day 1 ${plansByDay.day1.scheduled.length} 站 · Day 2 ${plansByDay.day2.scheduled.length} 站 · 合计步行 ${plansByDay.day1.totalWalkMin + plansByDay.day2.totalWalkMin} 分钟`
+              : plan.scheduled.length > 0
+                ? `预计 ${plan.returnMin !== null ? formatHHMM(plan.returnMin) : "--:--"} 回到${ORIGINS[plan.origin].short} · 步行 ${plan.totalWalkMin} 分钟`
+                : "还没有可定位的站点，去行程页添加展位吧。"}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <Badge tone="teal" icon={<Ticket />}>
-              {TICKETS[trip.ticket].name} ¥{TICKETS[trip.ticket].price}
-            </Badge>
+            {attendMode === "both" ? (
+              <>
+                <Badge tone="teal" icon={<Ticket />}>
+                  12.26 {TICKETS[tripsByDay.day1.ticket].short} ¥{TICKETS[tripsByDay.day1.ticket].price}
+                </Badge>
+                <Badge tone="teal" icon={<Ticket />}>
+                  12.27 {TICKETS[tripsByDay.day2.ticket].short} ¥{TICKETS[tripsByDay.day2.ticket].price}
+                </Badge>
+              </>
+            ) : (
+              <Badge tone="teal" icon={<Ticket />}>
+                {TICKETS[tripsByDay[attendMode].ticket].name} ¥{TICKETS[tripsByDay[attendMode].ticket].price}
+              </Badge>
+            )}
             <Badge tone="neutral" icon={<CloudOff />}>
               本机离线保存
             </Badge>
@@ -703,15 +775,21 @@ export default function ListPage() {
                 </div>
               ) : (
                 <ul className="mt-1 divide-y divide-outline-variant/50">
-                  {summary.items.map(({ stop }) => (
+                  {summary.items.map((item) => (
                     <BudgetRow
-                      key={stop.uid}
-                      stop={stop}
+                      key={`${item.day}-${item.stop.uid}`}
+                      stop={item.stop}
+                      dayBadge={attendMode === "both" ? (item.day === "day1" ? "12.26" : "12.27") : undefined}
                       onTogglePaid={() => {
-                        if (!stop.budget) return;
-                        updateStop(stop.uid, { budget: { ...stop.budget, bought: !stop.budget.bought } });
+                        if (!item.stop.budget) return;
+                        updateStopForDay(item.day, item.stop.uid, {
+                          budget: { ...item.stop.budget, bought: !item.stop.budget.bought }
+                        });
                       }}
-                      onEdit={() => openEditStop(stop.uid)}
+                      onEdit={() => {
+                        if (item.day !== trip.day) setDay(item.day);
+                        openEditStop(item.stop.uid);
+                      }}
                     />
                   ))}
                 </ul>
@@ -721,7 +799,9 @@ export default function ListPage() {
             <div className="mt-4 flex items-start gap-2 rounded-[18px] bg-surface-container-low px-3.5 py-2.5 text-[11.5px] font-medium leading-relaxed text-on-surface-variant">
               <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>
-                含当前票种（{TICKETS[trip.ticket].name} ¥{TICKETS[trip.ticket].price}）。各站金额可在站点详情修改。
+                {attendMode === "both"
+                  ? `含双日门票：12.26 ${TICKETS[tripsByDay.day1.ticket].short} ¥${TICKETS[tripsByDay.day1.ticket].price} + 12.27 ${TICKETS[tripsByDay.day2.ticket].short} ¥${TICKETS[tripsByDay.day2.ticket].price}。各站金额可在站点详情修改。`
+                  : `含当前票种（${TICKETS[tripsByDay[attendMode].ticket].name} ¥${TICKETS[tripsByDay[attendMode].ticket].price}）。各站金额可在站点详情修改。`}
               </span>
             </div>
           </section>

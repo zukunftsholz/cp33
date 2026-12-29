@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
+  Award,
   CalendarDays,
   Check,
   ChevronDown,
@@ -79,7 +80,7 @@ import {
   cpsp2025Wayfinding
 } from "../data/map";
 import { useApp } from "../state/AppContext";
-import type { ArrivalMode, Crowd, DayId, DepartureMode, ExitMode, OrderMode, OriginId, Stop, TicketId } from "../types";
+import type { ArrivalMode, AttendMode, Crowd, DayId, DepartureMode, ExitMode, OrderMode, OriginId, Stop, TicketId } from "../types";
 import { Badge, Button, IconButton, M3E_MOTION, SegmentedControl, SplitButton, Switch, cn } from "../components/ui";
 import { Sheet } from "../components/Overlay";
 import { HallChip, PRIORITY_STYLE, VerifiedBadge } from "../components/meta";
@@ -173,7 +174,7 @@ const DAY_META: Record<DayId, { label: string; short: string }> = {
 };
 
 function DaySwitch() {
-  const { trip, setDay } = useApp();
+  const { trip, dayStopCounts, setDay } = useApp();
   return (
     <div
       role="radiogroup"
@@ -182,7 +183,8 @@ function DaySwitch() {
     >
       {(Object.keys(DAY_META) as DayId[]).map((d) => {
         const selected = trip.day === d;
-        const fullLabel = d === "day1" ? "12.26 周六" : "12.27 周日";
+        const count = dayStopCounts[d];
+        const fullLabel = `${d === "day1" ? "12.26 周六" : "12.27 周日"}（${count} 站）`;
         return (
           <button
             key={d}
@@ -199,6 +201,44 @@ function DaySwitch() {
             )}
           >
             <span>{d === "day1" ? "12.26" : "12.27"}</span>
+            {count > 0 && <span className="ml-1 tabular text-[10px] opacity-75">{count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AttendModeSwitch() {
+  const { attendMode, setAttendMode } = useApp();
+  const options: Array<{ id: AttendMode; label: string }> = [
+    { id: "day1", label: "仅 12.26" },
+    { id: "day2", label: "仅 12.27" },
+    { id: "both", label: "两天都去" }
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label="选择参展天数"
+      className="flex w-full items-center gap-0.5 rounded-full bg-sky-300/10 p-0.5 ring-1 ring-[#8FCFEC]/22 backdrop-blur-sm dark:bg-[#000000]"
+    >
+      {options.map((opt) => {
+        const selected = attendMode === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => setAttendMode(opt.id)}
+            className={cn(
+              "relative inline-flex h-6 flex-1 select-none items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold transition-colors duration-200",
+              selected
+                ? "bg-[#EEF9FF] text-[#072238] shadow-[0_2px_8px_-3px_rgba(0,0,0,0.45)]"
+                : "text-[#CDEEFF]/80 hover:text-white"
+            )}
+          >
+            {opt.label}
           </button>
         );
       })}
@@ -211,6 +251,7 @@ function DaySwitch() {
 function HeroCard() {
   const {
     trip,
+    attendMode,
     plan,
     optimizing,
     setOrderMode,
@@ -218,6 +259,7 @@ function HeroCard() {
     setTitle,
     setPage,
     openShare,
+    openMemorial,
     openAdd
   } = useApp();
   const countdown = useMemo(() => getCountdown(new Date()), []);
@@ -305,8 +347,17 @@ function HeroCard() {
               </>
             )}
           </div>
-          <DaySwitch />
+          {attendMode === "both" ? (
+            <DaySwitch />
+          ) : (
+            <span className="inline-flex h-6.5 shrink-0 items-center whitespace-nowrap rounded-full bg-[#EEF9FF]/15 px-2.5 text-[11px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30">
+              {attendMode === "day2" ? "12.27 单日" : "12.26 单日"}
+            </span>
+          )}
         </div>
+
+        {/* 参展天数切换：仅 12.26 / 仅 12.27 / 两天都去 */}
+        <AttendModeSwitch />
 
         {/* 行 2：精简元数据（票种 · 倒计时 · 出入口依据） */}
         <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#CDEEFF]/80">
@@ -324,7 +375,7 @@ function HeroCard() {
               {countdown.phase === "before"
                 ? `剩 ${countdown.big} 天`
                 : countdown.phase === "ended"
-                  ? "已结束"
+                  ? "已圆满闭幕 · 归档"
                   : countdown.label}
             </span>
           </div>
@@ -431,6 +482,16 @@ function HeroCard() {
           />
           <button
             type="button"
+            onClick={openMemorial}
+            aria-label="生成 CP33 纪念回执"
+            title="生成 CP33 纪念回执"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#FFD266]/20 px-2.5 text-[12px] font-bold text-[#FFE8A8] ring-1 ring-[#FFD266]/45 hover:bg-[#FFD266]/30 active:scale-[0.95]"
+          >
+            <Award className="size-3.5" aria-hidden="true" />
+            纪念卡
+          </button>
+          <button
+            type="button"
             onClick={openShare}
             aria-label="分享路书"
             title="分享路书"
@@ -442,7 +503,7 @@ function HeroCard() {
           <button
             type="button"
             onClick={() => setPage("explore")}
-            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
           >
             <Compass className="size-3.5" aria-hidden="true" />
             找摊
@@ -450,7 +511,7 @@ function HeroCard() {
           <button
             type="button"
             onClick={openAdd}
-            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
+            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             加点
@@ -459,6 +520,9 @@ function HeroCard() {
 
         {/* 单行极简状态脚标 */}
         <p className="truncate border-t border-white/10 pt-1.5 text-[10.5px] font-medium text-[#B8E6FF]/65">
+          {trip.stops.some((s) => s.visited)
+            ? `已打卡 ${trip.stops.filter((s) => s.visited).length}/${trip.stops.length} 站 · `
+            : ""}
           {unplacedCount > 0 ? `待定位 ${unplacedCount} 处 · ` : ""}
           {hasPlaced ? `停留 ${formatDuration(plan.totalDwellMin)}${plan.totalWaitMin > 0 ? ` · 等 ${plan.totalWaitMin}分` : ""} · ` : ""}
           {ENTRY_CHECKPOINTS[plan.entryChannel].short} → {exitLabel} · {ORIGINS[plan.origin].short}
@@ -646,7 +710,7 @@ function StopCardBody({
   onRemove,
   onMove
 }: StopCardBodyProps) {
-  const { toggleHot } = useApp();
+  const { toggleHot, toggleVisited } = useApp();
   const priority = PRIORITY_STYLE[stop.priority];
   const meta = PRIORITY_META[stop.priority];
   const gateHint = item ? legGateHint(leg) : null;
@@ -657,8 +721,14 @@ function StopCardBody({
     <div className={cn("flex gap-2.5 sm:gap-3", unplaced && "opacity-95")}>
       <div className="flex w-8 shrink-0 flex-col items-center">
         {item ? (
-          <div className="grid size-8 place-items-center rounded-full bg-primary font-display text-[13px] font-extrabold text-on-primary shadow-[0_8px_16px_-8px_color-mix(in_oklab,var(--md-primary)_62%,transparent)]">
-            {item.order}
+          <div
+            className={cn(
+              "grid size-8 place-items-center rounded-full font-display text-[13px] font-extrabold shadow-[0_8px_16px_-8px_color-mix(in_oklab,var(--md-primary)_62%,transparent)] transition-colors",
+              stop.visited ? "bg-success text-on-success" : "bg-primary text-on-primary"
+            )}
+            title={stop.visited ? `第 ${item.order} 站（已打卡）` : `第 ${item.order} 站`}
+          >
+            {stop.visited ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : item.order}
           </div>
         ) : (
           <div className="grid size-8 place-items-center rounded-full bg-tertiary-container text-on-tertiary-container shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--md-tertiary)_35%,transparent)]">
@@ -754,6 +824,24 @@ function StopCardBody({
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <HallChip hall={stop.hall} boothCode={stop.boothCode} showApprox={Boolean(item)} />
+          <button
+            type="button"
+            aria-pressed={Boolean(stop.visited)}
+            title={stop.visited ? "已打卡已逛（点此取消）" : "标记为已逛，同步计入纪念回执"}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleVisited(stop.uid);
+            }}
+            className={cn(
+              "state-layer inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-extrabold transition-colors",
+              stop.visited
+                ? "bg-success-container text-on-success-container shadow-soft"
+                : "bg-surface-container-high text-on-surface-variant hover:text-success"
+            )}
+          >
+            <Check className="size-3" strokeWidth={stop.visited ? 3 : 2.2} aria-hidden="true" />
+            {stop.visited ? "已逛" : "打卡"}
+          </button>
           <button
             type="button"
             aria-pressed={Boolean(stop.hot)}
@@ -949,6 +1037,7 @@ function WarningBanner({
 function StopsSection() {
   const {
     trip,
+    dayStopCounts,
     plan,
     optimizing,
     setOrderMode,
@@ -958,6 +1047,8 @@ function StopsSection() {
     openEditStop,
     clearStops,
     setPage,
+    setDay,
+    copyDayTrip,
     openAdd,
     loadSample,
     setTicketStatus
@@ -1144,6 +1235,28 @@ function StopsSection() {
 
       {trip.stops.length === 0 ? (
         <div className="rounded-m3-lg bg-surface-low p-6 text-center shadow-[inset_0_0_0_1px_var(--md-outline-variant)] sm:p-10">
+          {(() => {
+            const otherDay: DayId = trip.day === "day1" ? "day2" : "day1";
+            const otherCount = dayStopCounts[otherDay];
+            const otherLabel = otherDay === "day1" ? "12.26（Day 1）" : "12.27（Day 2）";
+            const otherShort = otherDay === "day1" ? "12.26" : "12.27";
+            if (otherCount <= 0) return null;
+            return (
+              <div className="mb-5 rounded-[20px] bg-secondary-container/75 px-4 py-3 text-left text-on-secondary-container">
+                <p className="text-[12.5px] font-extrabold">
+                  {otherLabel} 已有 {otherCount} 个站点（已完整保留，切换日期不会丢失）
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Button size="xs" variant="filled" onClick={() => setDay(otherDay)}>
+                    切回 {otherShort} 查看
+                  </Button>
+                  <Button size="xs" variant="outlined" onClick={() => copyDayTrip(otherDay, trip.day)}>
+                    复制 {otherShort} 行程到今天
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
           <div className="mx-auto grid size-16 place-items-center rounded-[24px] bg-primary-container text-on-primary-container">
             <Flame className="size-7" aria-hidden="true" />
           </div>

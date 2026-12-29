@@ -14,6 +14,9 @@ import { Snackbar } from "./components/Overlay";
 const PlanPage = lazy(() => import("./pages/PlanPage"));
 const IntelPage = lazy(() => import("./pages/IntelPage"));
 const ListPage = lazy(() => import("./pages/ListPage"));
+const MemorialCardSheet = lazy(() =>
+  import("./components/MemorialCardSheet").then((m) => ({ default: m.MemorialCardSheet }))
+);
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; message: string }> {
   state = { hasError: false, message: "" };
@@ -87,22 +90,27 @@ function RoutedApp() {
   const activeTab = page === "map" ? "explore" : page;
 
   return (
-    <MapFirstShell>
-      <Suspense fallback={<DrawerLoading />}>
-        {activeTab === "explore" && <ExplorePage />}
-        {activeTab === "plan" && <PlanPage />}
-        {activeTab === "intel" && <IntelPage />}
-        {activeTab === "list" && <ListPage />}
-      </Suspense>
+    <>
+      <MapFirstShell>
+        <Suspense fallback={<DrawerLoading />}>
+          {activeTab === "explore" && <ExplorePage />}
+          {activeTab === "plan" && <PlanPage />}
+          {activeTab === "intel" && <IntelPage />}
+          {activeTab === "list" && <ListPage />}
+        </Suspense>
+      </MapFirstShell>
 
       <AddStopSheet />
       <EditStopSheet />
       <PoiDetailSheet />
       <ShareSheet />
+      <Suspense fallback={null}>
+        <MemorialCardSheet />
+      </Suspense>
       <ShareConfirmSheet />
       <CommandPalette />
       <Snackbar toast={toast} onDismiss={dismissToast} />
-    </MapFirstShell>
+    </>
   );
 }
 

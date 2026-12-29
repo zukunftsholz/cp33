@@ -7,7 +7,7 @@
 **面向 2026 年 12 月 26–27 日 · 国家会展中心（上海）COMICUP 33 的全离线找摊与动线规划工具**
 
 [![在线体验](https://img.shields.io/badge/在线体验-cp33.mutou.dev-0D74A8?style=flat-square)](https://cp33.mutou.dev/)
-[![Release](https://img.shields.io/badge/Release-v0.2.11-136DA0?style=flat-square)](https://github.com/zukunftsholz/cp33/releases/tag/v0.2.11)
+[![Release](https://img.shields.io/badge/Release-v0.2.33--final-136DA0?style=flat-square)](https://github.com/zukunftsholz/cp33/releases/tag/v0.2.33-final)
 [![PWA](https://img.shields.io/badge/PWA-全离线可用-0D7356?style=flat-square)](https://cp33.mutou.dev/)
 [![Bilibili Toy](https://img.shields.io/badge/Bilibili_Toy-专包支持-FB7299?style=flat-square)](#本地开发与构建)
 [![Stack](https://img.shields.io/badge/React_19_·_Vite_7_·_Three.js-0D74A8?style=flat-square)](#技术栈)
@@ -20,6 +20,10 @@
 <img src="docs/images/showcase-map-light.png" width="100%" alt="循火 CP33 桌面端亮色 2D 全景与示例路线规划" />
 
 </div>
+
+> [!NOTE]
+> **闭幕归档终版（`v0.2.33-final`）**  
+> COMICUP 33（2026.12.26–12.27）已圆满闭幕。本版本将全展 **10,148** 同人摊位、**225** 企业展位、**219** 一级分区及官方单馆原图封存为**离线数字馆藏**，并新增展后**站点「已逛」打卡**与纯本地 Canvas **CP33 参展纪念回执 PNG 长图 / 战报文字**生成能力。
 
 > [!IMPORTANT]
 > **非官方工具 / Unofficial fan-made tool**  
@@ -173,7 +177,7 @@ cp33/
 
 ## English Summary
 
-**Xunhuo · CP33 Route Planner** ([cp33.mutou.dev](https://cp33.mutou.dev/), latest release **`v0.2.11`**) is an **unofficial, fan-made offline PWA** for **COMICUP 33 (CP33)** held on **December 26–27, 2026** at the **National Exhibition and Convention Center (Shanghai)**. Built with React 19, TypeScript, Vite 7, Tailwind CSS v4, Three.js, and Workbox, it provides:
+**Xunhuo · CP33 Route Planner** ([cp33.mutou.dev](https://cp33.mutou.dev/), latest release **`v0.2.33-final`** — Post-Closing Archive Edition) is an **unofficial, fan-made offline PWA** for **COMICUP 33 (CP33)** held on **December 26–27, 2026** at the **National Exhibition and Convention Center (Shanghai)**. Built with React 19, TypeScript, Vite 7, Tailwind CSS v4, Three.js, and Workbox, it provides:
 
 - **Instant search with bidirectional community-codename ("中译中") aliases** across **10,148 doujin circle booths**, **225 enterprise booths**, **165 official-map stamp stars** (173 tagged in app data), and **103 Alipay NFC check-in points** (102 circle points + 5H CPB73).
 - **Clean zone / street / special-project hierarchy**: **606 raw zones & streets** grouped into **219 non-overlapping 45° rectilinear primary zones**, with unzoned booths kept visually neutral.

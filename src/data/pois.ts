@@ -1,4 +1,4 @@
-import type { CatalogPoi, Stop, TripState } from "../types";
+import type { CatalogPoi, DayId, Stop, TripState } from "../types";
 import { resolveBlockAnchor } from "./map";
 
 const WEIBO_TICKET = "https://m.weibo.cn/detail/5376809050834847";
@@ -2049,7 +2049,7 @@ const SAMPLE_OVERRIDES: Record<string, Partial<Stop>> = {
   }
 };
 
-export function createSampleTrip(): TripState {
+export function createSampleTrip(day: DayId = "day1"): TripState {
   const stops = SAMPLE_ORDER.map((id) => {
     const poi = POI_BY_ID[id];
     return makeStopFromPoi(poi, {
@@ -2059,8 +2059,8 @@ export function createSampleTrip(): TripState {
   });
   return {
     version: 2,
-    title: "我的 CP33 一日路线",
-    day: "day1",
+    title: day === "day2" ? "我的 CP33 Day 2 示例路线" : "我的 CP33 Day 1 示例路线",
+    day,
     ticket: "regular",
     ticketStatus: "have",
     queueMin: 20,
@@ -2075,11 +2075,11 @@ export function createSampleTrip(): TripState {
   };
 }
 
-export function createEmptyTrip(): TripState {
+export function createEmptyTrip(day: DayId = "day1"): TripState {
   return {
     version: 2,
-    title: "我的 CP33 路线",
-    day: "day1",
+    title: day === "day2" ? "我的 CP33 Day 2 路线" : "我的 CP33 Day 1 路线",
+    day,
     ticket: "regular",
     ticketStatus: "have",
     queueMin: 20,

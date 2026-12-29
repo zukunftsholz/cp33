@@ -49,6 +49,8 @@ export type Crowd = "calm" | "normal" | "busy";
 
 export type DayId = "day1" | "day2";
 
+export type AttendMode = "day1" | "day2" | "both";
+
 export type TicketId = "regular" | "vip";
 
 export type TicketStatus = "have" | "waiting";
@@ -92,6 +94,8 @@ export interface Stop {
   custom?: boolean;
   /** 手动标记为热门 / 易排长队或售罄，「按优先级」排序时置于最前 */
   hot?: boolean;
+  /** 展后复盘 / 现场打卡：标记该站点是否已逛 */
+  visited?: boolean;
   /** 是否为专区 / 街道巡礼计划（计划在此较长时间停留） */
   isTour?: boolean;
   /** 巡礼所含摊位数（来自 CPP / 终宣统计） */

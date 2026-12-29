@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type ReactNode, type SetStateAction } from "react";
 import {
+  Award,
   Box,
   Check,
   ChevronDown,
@@ -124,11 +125,13 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
     page,
     setPage,
     trip,
+    attendMode,
     plan,
     resolvedTheme,
     setThemePref,
     setCommandOpen,
     openShare,
+    openMemorial,
     openEditStop,
     openAdd,
     addCustomStop,
@@ -659,6 +662,9 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
           >
             {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </IconButton>
+          <IconButton size="sm" variant="ghost" label="CP33 纪念回执" onClick={openMemorial}>
+            <Award className="size-4" />
+          </IconButton>
           <IconButton size="sm" variant="ghost" label="分享路书" onClick={openShare}>
             <Share2 className="size-4" />
           </IconButton>
@@ -672,6 +678,11 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             className="state-layer m3e-shape-morph inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-1 py-0.5 hover:opacity-85"
           >
             <Route className="size-3.5 text-primary" aria-hidden="true" />
+            {attendMode === "both" && (
+              <span className="rounded-full bg-primary-container px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-on-primary-container">
+                {trip.day === "day1" ? "12.26" : "12.27"}
+              </span>
+            )}
             <span className="tabular font-extrabold">{plan.scheduled.length} 站</span>
             <span className="opacity-45">·</span>
             <span className="tabular">{formatDistance(plan.totalDistanceM)}</span>
@@ -807,9 +818,12 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 <span className="flex items-baseline gap-1">
                   <span className="font-display text-[17px] font-extrabold leading-none text-on-surface">循火</span>
                   <span className="font-display text-[10px] font-extrabold uppercase tracking-[0.14em] text-primary">CP33</span>
+                  <span className="rounded-full bg-tertiary-container px-1.5 py-0.5 font-display text-[9px] font-extrabold uppercase tracking-[0.08em] text-on-tertiary-container">
+                    FINAL
+                  </span>
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] font-semibold text-on-surface-variant">
-                  核验 {EVENT.lastVerified} · 10,148 摊 · 225 企业
+                  终版归档 · 10,148 摊 · 225 企业
                 </span>
               </span>
             </button>
@@ -1193,6 +1207,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
             <span className="h-1 w-10 rounded-full bg-outline-variant" aria-hidden="true" />
             <span className="flex w-full items-center justify-between gap-2 px-1 text-[12px] font-bold text-on-surface-variant">
               <span className="tabular truncate whitespace-nowrap font-extrabold text-on-surface">
+                {attendMode === "both" ? `${trip.day === "day1" ? "12.26" : "12.27"} · ` : ""}
                 {plan.scheduled.length} 站 · {formatDistance(plan.totalDistanceM)} · {formatDuration(plan.totalWalkMin)}
               </span>
               <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-primary">
