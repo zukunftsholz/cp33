@@ -324,7 +324,7 @@ export function ShareSheet() {
                 导入 JSON 备份，或粘贴对方发来的分享链接 / JSON 文本。导入会替换当前行程。
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={handleFile} aria-label="选择行程 JSON 文件" />
               <Button variant="tonal" size="sm" leadingIcon={<FileJson />} onClick={() => fileRef.current?.click()}>
                 选择 JSON 文件
@@ -359,9 +359,9 @@ export function ShareSheet() {
                 placeholder="粘贴分享链接、JSON 备份内容，或形如 #trip=… 的数据"
                 className="m3-input break-all font-mono text-[11.5px]"
               />
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-on-surface-variant">导入前建议先导出备份；当前行程会被替换。</p>
-                <Button variant="filled" size="sm" leadingIcon={<Upload />} onClick={() => tryImport(importText)}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 text-[11px] text-on-surface-variant">导入前建议先导出备份；当前行程会被替换。</p>
+                <Button variant="filled" size="sm" className="shrink-0 whitespace-nowrap" leadingIcon={<Upload />} onClick={() => tryImport(importText)}>
                   解析并导入
                 </Button>
               </div>

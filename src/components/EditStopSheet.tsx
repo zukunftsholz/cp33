@@ -188,20 +188,20 @@ export function EditStopSheet() {
       }
       size="lg"
       footer={
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={remove}
-            className="state-layer inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold text-error transition-colors hover:bg-error-container"
+            className="state-layer inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold text-error transition-colors hover:bg-error-container"
           >
             <Trash2 className="size-4" aria-hidden="true" />
             移除
           </button>
-          <div className="flex items-center gap-2">
-            <Button variant="text" onClick={closeEditStop}>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button variant="text" size="sm" className="shrink-0 whitespace-nowrap" onClick={closeEditStop}>
               取消
             </Button>
-            <Button variant="filled" leadingIcon={<Check />} onClick={save}>
+            <Button variant="filled" size="sm" className="shrink-0 whitespace-nowrap" leadingIcon={<Check />} onClick={save}>
               保存修改
             </Button>
           </div>

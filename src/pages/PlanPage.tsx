@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   KeyboardSensor,
@@ -81,7 +82,18 @@ import {
 } from "../data/map";
 import { useApp } from "../state/AppContext";
 import type { ArrivalMode, AttendMode, Crowd, DayId, DepartureMode, ExitMode, OrderMode, OriginId, Stop, TicketId } from "../types";
-import { Badge, Button, IconButton, M3E_MOTION, SegmentedControl, SplitButton, Switch, cn } from "../components/ui";
+import {
+  Badge,
+  Button,
+  IconButton,
+  M3E_MOTION,
+  SegmentedControl,
+  SplitButton,
+  Switch,
+  cn,
+  computeAnchoredMenuStyle,
+  type AnchoredMenuPosition
+} from "../components/ui";
 import { Sheet } from "../components/Overlay";
 import { HallChip, PRIORITY_STYLE, VerifiedBadge } from "../components/meta";
 import { MapSvg } from "../components/MapView";
@@ -427,95 +439,99 @@ function HeroCard() {
           </div>
         </div>
 
-        {/* 行 4：单行操作栏（M3E SplitButton 主操作 + 次要按钮） */}
-        <div className="flex items-center gap-1.5">
-          <SplitButton
-            size="sm"
-            variant="hero"
-            className="flex-1"
-            align="left"
-            label={primaryLabel}
-            leadingIcon={<Sparkles className="size-3.5" aria-hidden="true" />}
-            loading={optimizing}
-            disabled={trip.stops.length === 0}
-            title={`${ENTRY_CHECKPOINTS[plan.entryChannel].short} · ${exitLabel}`}
-            menuAriaLabel="路线优化方式"
-            onClick={primaryAction}
-            items={[
-              {
-                id: "distance",
-                label: "最少步行优先",
-                description: "TSP 优化全场总路程",
-                icon: <Sparkles />,
-                active: trip.orderMode === "distance",
-                onSelect: () => {
-                  setOrderMode("distance");
-                  optimizeNow();
+        {/* 行 4：双层操作区（主操作行 + 找摊 / 加点均衡行，避免窄屏挤压重叠） */}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SplitButton
+              size="sm"
+              variant="hero"
+              className="flex-1"
+              align="left"
+              label={primaryLabel}
+              leadingIcon={<Sparkles className="size-3.5" aria-hidden="true" />}
+              loading={optimizing}
+              disabled={trip.stops.length === 0}
+              title={`${ENTRY_CHECKPOINTS[plan.entryChannel].short} · ${exitLabel}`}
+              menuAriaLabel="路线优化方式"
+              onClick={primaryAction}
+              items={[
+                {
+                  id: "distance",
+                  label: "最少步行优先",
+                  description: "TSP 优化全场总路程",
+                  icon: <Sparkles />,
+                  active: trip.orderMode === "distance",
+                  onSelect: () => {
+                    setOrderMode("distance");
+                    optimizeNow();
+                  }
+                },
+                {
+                  id: "priority",
+                  label: "必去优先级优先",
+                  description: "优先照顾必去与热门点",
+                  icon: <Flame />,
+                  active: trip.orderMode === "priority",
+                  onSelect: () => {
+                    setOrderMode("priority");
+                    optimizeNow();
+                  }
+                },
+                {
+                  id: "custom",
+                  label: "手动自定义顺序",
+                  description: "在列表中拖拽排定先后",
+                  icon: <ListFilter />,
+                  active: trip.orderMode === "custom",
+                  onSelect: () => setOrderMode("custom")
+                },
+                {
+                  id: "add",
+                  label: "添加自定义地点",
+                  icon: <Plus />,
+                  onSelect: openAdd
                 }
-              },
-              {
-                id: "priority",
-                label: "必去优先级优先",
-                description: "优先照顾必去与热门点",
-                icon: <Flame />,
-                active: trip.orderMode === "priority",
-                onSelect: () => {
-                  setOrderMode("priority");
-                  optimizeNow();
-                }
-              },
-              {
-                id: "custom",
-                label: "手动自定义顺序",
-                description: "在列表中拖拽排定先后",
-                icon: <ListFilter />,
-                active: trip.orderMode === "custom",
-                onSelect: () => setOrderMode("custom")
-              },
-              {
-                id: "add",
-                label: "添加自定义地点",
-                icon: <Plus />,
-                onSelect: openAdd
-              }
-            ]}
-          />
-          <button
-            type="button"
-            onClick={openMemorial}
-            aria-label="生成 CP33 纪念回执"
-            title="生成 CP33 纪念回执"
-            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#FFD266]/20 px-2.5 text-[12px] font-bold text-[#FFE8A8] ring-1 ring-[#FFD266]/45 hover:bg-[#FFD266]/30 active:scale-[0.95]"
-          >
-            <Award className="size-3.5" aria-hidden="true" />
-            纪念卡
-          </button>
-          <button
-            type="button"
-            onClick={openShare}
-            aria-label="分享路书"
-            title="分享路书"
-            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-sky-300/12 px-2.5 text-[12px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30 hover:bg-sky-300/20 active:scale-[0.95] dark:bg-[#000000]"
-          >
-            <Share2 className="size-3.5" aria-hidden="true" />
-            分享
-          </button>
-          <button
-            type="button"
-            onClick={() => setPage("explore")}
-            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
-          >
-            <Compass className="size-3.5" aria-hidden="true" />
-            找摊
-          </button>
-          <button
-            type="button"
-            onClick={openAdd}
-            className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[12px] font-bold text-[#CDEEFF]/90 hover:bg-white/10 hover:text-white active:scale-[0.95]"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            加点
-          </button>
+              ]}
+            />
+            <button
+              type="button"
+              onClick={openMemorial}
+              aria-label="生成 CP33 纪念回执"
+              title="生成 CP33 纪念回执"
+              className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#FFD266]/20 px-2.5 text-[12px] font-bold text-[#FFE8A8] ring-1 ring-[#FFD266]/45 hover:bg-[#FFD266]/30 active:scale-[0.95]"
+            >
+              <Award className="size-3.5" aria-hidden="true" />
+              纪念卡
+            </button>
+            <button
+              type="button"
+              onClick={openShare}
+              aria-label="分享路书"
+              title="分享路书"
+              className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-sky-300/12 px-2.5 text-[12px] font-bold text-[#EEF9FF] ring-1 ring-[#8FCFEC]/30 hover:bg-sky-300/20 active:scale-[0.95] dark:bg-[#000000]"
+            >
+              <Share2 className="size-3.5" aria-hidden="true" />
+              分享
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPage("explore")}
+              className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-8.5 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.07] px-3 text-[12px] font-bold text-[#CDEEFF] ring-1 ring-white/12 hover:bg-white/[0.14] hover:text-white active:scale-[0.97]"
+            >
+              <Compass className="size-3.5" aria-hidden="true" />
+              找摊
+            </button>
+            <button
+              type="button"
+              onClick={openAdd}
+              className="state-layer m3e-shape-morph m3e-morph-sm inline-flex h-8.5 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.07] px-3 text-[12px] font-bold text-[#CDEEFF] ring-1 ring-white/12 hover:bg-white/[0.14] hover:text-white active:scale-[0.97]"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              加点
+            </button>
+          </div>
         </div>
 
         {/* 单行极简状态脚标 */}
@@ -551,17 +567,37 @@ function StopMenu({
   canDown: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<AnchoredMenuPosition | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const updateMenuPos = useCallback(() => {
+    if (!triggerRef.current) return;
+    setMenuPos(
+      computeAnchoredMenuStyle(triggerRef.current.getBoundingClientRect(), {
+        width: 176,
+        estimatedHeight: 196,
+        align: "right"
+      })
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updateMenuPos();
+  }, [open, updateMenuPos]);
 
   useEffect(() => {
     if (!open) return;
     const focusTimer = window.setTimeout(() => {
-      const first = ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+      const first = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
       first?.focus({ preventScroll: true });
     }, 30);
     const onDoc = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -570,12 +606,21 @@ function StopMenu({
         triggerRef.current?.focus();
       }
     };
+    const onScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onResize = () => setOpen(false);
     document.addEventListener("pointerdown", onDoc);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", onResize);
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener("pointerdown", onDoc);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
@@ -601,6 +646,8 @@ function StopMenu({
 
   const itemClass =
     "state-layer m3e-shape-morph flex h-10 w-full items-center gap-2.5 whitespace-nowrap rounded-[12px] px-3 text-left text-[13px] font-semibold text-on-surface active:rounded-[8px] disabled:opacity-35";
+  const offsetY = menuPos?.placement === "top" ? 6 : -6;
+  const originClass = menuPos?.placement === "top" ? "origin-bottom-right" : "origin-top-right";
 
   return (
     <div className="relative" ref={ref}>
@@ -614,60 +661,70 @@ function StopMenu({
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
+          if (!open) updateMenuPos();
           setOpen((v) => !v);
         }}
       >
         <Ellipsis />
       </IconButton>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            aria-label={`「${stop.name}」操作`}
-            onKeyDown={onMenuKeyDown}
-            initial={{ opacity: 0, scale: 0.92, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-            transition={M3E_MOTION.fastSpatial}
-            className="absolute right-0 top-10 z-40 w-44 origin-top-right rounded-[20px] bg-surface-lowest p-1.5 shadow-lift hairline"
-          >
-            <button type="button" role="menuitem" className={itemClass} onClick={() => run(onEdit)}>
-              <Pencil className="size-4 text-on-surface-variant" aria-hidden="true" />
-              编辑站点
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={itemClass}
-              disabled={!canUp}
-              onClick={() => run(() => onMove(-1))}
-            >
-              <ArrowRight className="size-4 -rotate-90 text-on-surface-variant" aria-hidden="true" />
-              上移一位
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={itemClass}
-              disabled={!canDown}
-              onClick={() => run(() => onMove(1))}
-            >
-              <ArrowRight className="size-4 rotate-90 text-on-surface-variant" aria-hidden="true" />
-              下移一位
-            </button>
-            <div className="my-1 h-px bg-outline-variant/70" />
-            <button
-              type="button"
-              role="menuitem"
-              className={cn(itemClass, "text-error hover:bg-error-container/60")}
-              onClick={() => run(onRemove)}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              从行程移除
-            </button>
-          </motion.div>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {open && menuPos && (
+              <motion.div
+                ref={menuRef}
+                role="menu"
+                aria-label={`「${stop.name}」操作`}
+                onKeyDown={onMenuKeyDown}
+                style={menuPos.style}
+                initial={{ opacity: 0, scale: 0.92, y: offsetY }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: offsetY * 0.65 }}
+                transition={M3E_MOTION.fastSpatial}
+                className={cn(
+                  "z-[90] overflow-y-auto rounded-[20px] bg-surface-lowest p-1.5 shadow-lift hairline",
+                  originClass
+                )}
+              >
+                <button type="button" role="menuitem" className={itemClass} onClick={() => run(onEdit)}>
+                  <Pencil className="size-4 text-on-surface-variant" aria-hidden="true" />
+                  编辑站点
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={itemClass}
+                  disabled={!canUp}
+                  onClick={() => run(() => onMove(-1))}
+                >
+                  <ArrowRight className="size-4 -rotate-90 text-on-surface-variant" aria-hidden="true" />
+                  上移一位
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={itemClass}
+                  disabled={!canDown}
+                  onClick={() => run(() => onMove(1))}
+                >
+                  <ArrowRight className="size-4 rotate-90 text-on-surface-variant" aria-hidden="true" />
+                  下移一位
+                </button>
+                <div className="my-1 h-px bg-outline-variant/70" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cn(itemClass, "text-error hover:bg-error-container/60")}
+                  onClick={() => run(onRemove)}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  从行程移除
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 }

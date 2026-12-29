@@ -1,13 +1,17 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown, X } from "lucide-react";
 
@@ -468,6 +472,55 @@ const SPLIT_VARIANT = {
   }
 };
 
+export interface AnchoredMenuPosition {
+  style: CSSProperties;
+  placement: "top" | "bottom";
+}
+
+export function computeAnchoredMenuStyle(
+  anchorRect: DOMRect,
+  opts: {
+    width: number;
+    estimatedHeight: number;
+    align: "left" | "right";
+    gap?: number;
+    margin?: number;
+  }
+): AnchoredMenuPosition {
+  const gap = opts.gap ?? 6;
+  const margin = opts.margin ?? 12;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const effectiveWidth = Math.min(opts.width, Math.max(140, vw - margin * 2));
+  const rawLeft = opts.align === "right" ? anchorRect.right - effectiveWidth : anchorRect.left;
+  const left = Math.max(margin, Math.min(vw - effectiveWidth - margin, rawLeft));
+  const spaceBelow = vh - anchorRect.bottom - margin;
+  const spaceAbove = anchorRect.top - margin;
+  const openUp = spaceBelow < opts.estimatedHeight + gap && spaceAbove > spaceBelow;
+  if (openUp) {
+    return {
+      placement: "top",
+      style: {
+        position: "fixed",
+        left,
+        bottom: Math.max(margin, vh - anchorRect.top + gap),
+        width: effectiveWidth,
+        maxHeight: Math.max(140, spaceAbove - gap)
+      }
+    };
+  }
+  return {
+    placement: "bottom",
+    style: {
+      position: "fixed",
+      left,
+      top: Math.min(vh - margin, anchorRect.bottom + gap),
+      width: effectiveWidth,
+      maxHeight: Math.max(140, spaceBelow - gap)
+    }
+  };
+}
+
 export function SplitButton({
   label,
   leadingIcon,
@@ -483,10 +536,28 @@ export function SplitButton({
   className
 }: SplitButtonProps) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<AnchoredMenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const reduceMotion = useReducedMotion();
+
+  const updateMenuPos = useCallback(() => {
+    if (!rootRef.current) return;
+    setMenuPos(
+      computeAnchoredMenuStyle(rootRef.current.getBoundingClientRect(), {
+        width: 208,
+        estimatedHeight: Math.min(320, items.length * 52 + 12),
+        align
+      })
+    );
+  }, [align, items.length]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updateMenuPos();
+  }, [open, updateMenuPos]);
 
   useEffect(() => {
     if (!open) return;
@@ -495,7 +566,9 @@ export function SplitButton({
       firstEnabled?.focus({ preventScroll: true });
     }, 30);
     const onDoc = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -504,12 +577,21 @@ export function SplitButton({
         triggerRef.current?.focus();
       }
     };
+    const onScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onResize = () => setOpen(false);
     document.addEventListener("pointerdown", onDoc);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", onResize);
     return () => {
       window.clearTimeout(focusTimer);
       document.removeEventListener("pointerdown", onDoc);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
@@ -533,12 +615,22 @@ export function SplitButton({
   }
 
   const hClass = size === "xs" ? "h-8" : size === "sm" ? "h-9" : "h-11";
+  const minWClass = size === "xs" ? "min-w-[88px]" : size === "sm" ? "min-w-[108px]" : "min-w-[128px]";
   const leadPad = size === "xs" ? "pl-3 pr-2.5 text-[11.5px]" : size === "sm" ? "pl-3.5 pr-3 text-[12.5px]" : "pl-5 pr-3.5 text-[14px]";
   const trailWidth = size === "xs" ? "w-7" : size === "sm" ? "w-8" : "w-10";
   const tone = SPLIT_VARIANT[variant];
+  const originClass =
+    menuPos?.placement === "top"
+      ? align === "right"
+        ? "origin-bottom-right"
+        : "origin-bottom-left"
+      : align === "right"
+        ? "origin-top-right"
+        : "origin-top-left";
+  const offsetY = menuPos?.placement === "top" ? 6 : -6;
 
   return (
-    <div ref={rootRef} className={cn("relative inline-flex min-w-0 items-center gap-[2px]", className)}>
+    <div ref={rootRef} className={cn("relative inline-flex items-center gap-[2px]", minWClass, className)}>
       <button
         type="button"
         disabled={disabled || loading}
@@ -574,6 +666,7 @@ export function SplitButton({
         }}
         onClick={(e) => {
           e.stopPropagation();
+          if (!open) updateMenuPos();
           setOpen((v) => !v);
         }}
         className={cn(
@@ -592,58 +685,64 @@ export function SplitButton({
         />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            aria-label={menuAriaLabel}
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -4 }}
-            transition={reduceMotion ? { duration: 0.01 } : M3E_MOTION.fastSpatial}
-            className={cn(
-              "absolute top-[calc(100%+6px)] z-50 w-52 rounded-[20px] p-1.5",
-              align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left",
-              tone.menu
-            )}
-          >
-            {items.map((item, idx) => (
-              <button
-                key={item.id}
-                ref={(el) => {
-                  itemRefs.current[idx] = el;
-                }}
-                type="button"
-                role="menuitem"
-                disabled={item.disabled}
-                onKeyDown={(e) => onMenuKeyDown(e, idx)}
-                onClick={() => {
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                  item.onSelect();
-                }}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {open && menuPos && (
+              <motion.div
+                ref={menuRef}
+                role="menu"
+                aria-label={menuAriaLabel}
+                style={menuPos.style}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: offsetY }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: offsetY * 0.65 }}
+                transition={reduceMotion ? { duration: 0.01 } : M3E_MOTION.fastSpatial}
                 className={cn(
-                  "state-layer m3e-shape-morph flex min-h-10 w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left text-[12.5px] font-bold active:rounded-[8px] disabled:pointer-events-none disabled:opacity-38",
-                  item.danger
-                    ? "text-error hover:bg-error-container/60"
-                    : item.active
-                      ? "bg-primary-container text-on-primary-container"
-                      : "text-on-surface hover:bg-surface-container-high"
+                  "z-[90] overflow-y-auto rounded-[20px] p-1.5",
+                  originClass,
+                  tone.menu
                 )}
               >
-                {item.icon && <span className="inline-flex shrink-0 items-center [&>svg]:size-4">{item.icon}</span>}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{item.label}</span>
-                  {item.description && (
-                    <span className="block truncate text-[10.5px] font-medium opacity-70">{item.description}</span>
-                  )}
-                </span>
-                {item.active && <Check className="size-3.5 shrink-0" strokeWidth={2.8} aria-hidden="true" />}
-              </button>
-            ))}
-          </motion.div>
+                {items.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    ref={(el) => {
+                      itemRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="menuitem"
+                    disabled={item.disabled}
+                    onKeyDown={(e) => onMenuKeyDown(e, idx)}
+                    onClick={() => {
+                      setOpen(false);
+                      triggerRef.current?.focus();
+                      item.onSelect();
+                    }}
+                    className={cn(
+                      "state-layer m3e-shape-morph flex min-h-10 w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left text-[12.5px] font-bold active:rounded-[8px] disabled:pointer-events-none disabled:opacity-38",
+                      item.danger
+                        ? "text-error hover:bg-error-container/60"
+                        : item.active
+                          ? "bg-primary-container text-on-primary-container"
+                          : "text-on-surface hover:bg-surface-container-high"
+                    )}
+                  >
+                    {item.icon && <span className="inline-flex shrink-0 items-center [&>svg]:size-4">{item.icon}</span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{item.label}</span>
+                      {item.description && (
+                        <span className="block truncate text-[10.5px] font-medium opacity-70">{item.description}</span>
+                      )}
+                    </span>
+                    {item.active && <Check className="size-3.5 shrink-0" strokeWidth={2.8} aria-hidden="true" />}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 }

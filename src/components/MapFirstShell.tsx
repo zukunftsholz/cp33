@@ -1062,11 +1062,11 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                   <X className="size-4" />
                 </IconButton>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   size="sm"
                   variant="filled"
-                  className="flex-1"
+                  className="min-w-[9rem] flex-1 whitespace-nowrap"
                   leadingIcon={<MapPin />}
                   onClick={() => openOfficialHallMap(toOfficialKey(selectedHall))}
                 >
@@ -1075,6 +1075,7 @@ export function MapFirstShell({ children }: { children: ReactNode }) {
                 <Button
                   size="sm"
                   variant="tonal"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => openDrawerTab("explore")}
                 >
                   搜摊位
