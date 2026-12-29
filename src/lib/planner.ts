@@ -37,6 +37,7 @@ import type {
   ArrivalMode,
   BudgetCategory,
   Crowd,
+  DayId,
   DepartureMode,
   EntryChannel,
   ExitMode,
@@ -1618,4 +1619,55 @@ export function budgetSummary(stops: Stop[], ticket: TicketId): BudgetSummary {
     .map((category) => ({ category, amount: catMap.get(category) ?? 0 }))
     .filter((x) => x.amount > 0);
   return { ticketCost, items, byCategory, plannedTotal, boughtTotal, remaining: 0 };
+}
+
+export interface CombinedBudgetItem {
+  day: DayId;
+  stop: Stop;
+  category: BudgetCategory;
+  amount: number;
+  bought: boolean;
+}
+
+export interface CombinedBudgetSummary {
+  ticketCost: number;
+  ticketsByDay: Array<{ day: DayId; ticket: TicketId; price: number }>;
+  items: CombinedBudgetItem[];
+  byCategory: Array<{ category: BudgetCategory; amount: number }>;
+  plannedTotal: number;
+  boughtTotal: number;
+}
+
+export function combinedBudgetSummary(
+  entries: Array<{ day: DayId; stops: Stop[]; ticket: TicketId }>
+): CombinedBudgetSummary {
+  let ticketCost = 0;
+  let plannedTotal = 0;
+  let boughtTotal = 0;
+  const ticketsByDay: CombinedBudgetSummary["ticketsByDay"] = [];
+  const items: CombinedBudgetItem[] = [];
+  const catMap = new Map<BudgetCategory, number>();
+
+  for (const entry of entries) {
+    const price = TICKETS[entry.ticket].price;
+    ticketCost += price;
+    plannedTotal += price;
+    boughtTotal += price;
+    ticketsByDay.push({ day: entry.day, ticket: entry.ticket, price });
+
+    for (const stop of entry.stops) {
+      if (!stop.budget || !Number.isFinite(stop.budget.amount) || stop.budget.amount <= 0) continue;
+      const amount = Math.round(stop.budget.amount);
+      items.push({ day: entry.day, stop, category: stop.budget.category, amount, bought: stop.budget.bought });
+      plannedTotal += amount;
+      if (stop.budget.bought) boughtTotal += amount;
+      catMap.set(stop.budget.category, (catMap.get(stop.budget.category) ?? 0) + amount);
+    }
+  }
+
+  const byCategory = (Object.keys(BUDGET_META) as BudgetCategory[])
+    .map((category) => ({ category, amount: catMap.get(category) ?? 0 }))
+    .filter((x) => x.amount > 0);
+
+  return { ticketCost, ticketsByDay, items, byCategory, plannedTotal, boughtTotal };
 }

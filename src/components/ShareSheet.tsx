@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Award,
   Copy,
   Download,
   ExternalLink,
@@ -47,7 +48,19 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export function ShareSheet() {
-  const { shareOpen, closeShare, trip, plan, importTrip, showToast, loadSample } = useApp();
+  const {
+    shareOpen,
+    closeShare,
+    openMemorial,
+    trip,
+    tripsByDay,
+    attendMode,
+    plan,
+    importTrip,
+    importTripsStore,
+    showToast,
+    loadSample
+  } = useApp();
   const [copied, setCopied] = useState<"link" | "text" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
@@ -101,8 +114,13 @@ export function ShareSheet() {
       const payload = {
         app: "xunhuo-cp33-route",
         exportedAt: new Date().toISOString(),
-        version: 2,
-        trip
+        version: 3,
+        trip,
+        tripsByDay: {
+          activeDay: trip.day,
+          attendMode,
+          days: tripsByDay
+        }
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -110,7 +128,7 @@ export function ShareSheet() {
       a.href = url;
       const d = new Date();
       const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-      a.download = `xunhuo-cp33-route-${stamp}.json`;
+      a.download = `xunhuo-cp33-route-${trip.day}-${stamp}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -138,6 +156,17 @@ export function ShareSheet() {
         return false;
       } else {
         const obj = JSON.parse(rawText) as Record<string, unknown>;
+        if (obj && typeof obj === "object" && "tripsByDay" in obj) {
+          const ok = importTripsStore(obj.tripsByDay);
+          if (!ok) {
+            setError("无法识别这份双日备份：请确认是循火导出的 JSON");
+            return false;
+          }
+          setImportText("");
+          setImportOpen(false);
+          window.setTimeout(() => closeShare(), 180);
+          return true;
+        }
         if (obj && typeof obj === "object" && "trip" in obj) raw = obj.trip;
         else if (obj && typeof obj === "object" && obj.v === 2 && "p" in obj) raw = uncompactTrip(obj);
         else raw = obj;
@@ -228,6 +257,20 @@ export function ShareSheet() {
             </div>
           </div>
         </div>
+
+        {/* 纪念回执快捷入口 */}
+        <Button
+          variant="tonal"
+          size="lg"
+          leadingIcon={<Award />}
+          fullWidth
+          onClick={() => {
+            closeShare();
+            window.setTimeout(openMemorial, 120);
+          }}
+        >
+          生成 CP33 参展纪念回执图 (PNG)
+        </Button>
 
         {/* 导出与复制 */}
         <div className="grid gap-2 sm:grid-cols-2">

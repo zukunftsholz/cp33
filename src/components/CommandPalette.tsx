@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  Award,
   Box,
   CalendarDays,
   Compass,
@@ -44,6 +45,7 @@ export function CommandPalette() {
     commandOpen,
     setCommandOpen,
     trip,
+    dayStopCounts,
     resolvedTheme,
     setThemePref,
     setPage,
@@ -52,6 +54,7 @@ export function CommandPalette() {
     optimizeNow,
     openAdd,
     openShare,
+    openMemorial,
     openPoiDetail,
     addCustomStop,
     focusBooth,
@@ -170,6 +173,15 @@ export function CommandPalette() {
         run: () => runThen(() => openAdd())
       },
       {
+        key: "act-memorial",
+        kind: "action",
+        label: "生成 CP33 参展纪念回执卡",
+        hint: "闭幕终版 · 导出 PNG 长图 / 复制战报",
+        icon: Award,
+        keywords: "纪念 战报 闭幕 归档 回执 长图 票根 repo final memorial",
+        run: () => runThen(() => openMemorial())
+      },
+      {
         key: "act-share",
         kind: "action",
         label: "分享 / 导出 / 导入行程",
@@ -200,7 +212,10 @@ export function CommandPalette() {
         key: "act-day",
         kind: "action",
         label: `切换到 ${trip.day === "day1" ? "Day 2（12.27 周日）" : "Day 1（12.26 周六）"}`,
-        hint: trip.day === "day1" ? "当前 Day 1" : "当前 Day 2",
+        hint:
+          trip.day === "day1"
+            ? `当前 Day 1 · Day 2 有 ${dayStopCounts.day2} 站`
+            : `当前 Day 2 · Day 1 有 ${dayStopCounts.day1} 站`,
         icon: CalendarDays,
         keywords: "日期 切换 day1 day2 26 27 周六 周日",
         run: () => setDay(trip.day === "day1" ? "day2" : "day1")
@@ -230,6 +245,7 @@ export function CommandPalette() {
   }, [
     trip.orderMode,
     trip.day,
+    dayStopCounts,
     resolvedTheme,
     optimizing,
     setPage,
@@ -237,6 +253,7 @@ export function CommandPalette() {
     optimizeNow,
     openAdd,
     openShare,
+    openMemorial,
     setDay,
     setThemePref,
     loadSample,
@@ -404,7 +421,7 @@ export function CommandPalette() {
     if (!item) return;
     if (item.kind === "action") {
       // actions 自己决定何时关闭（打开其他面板的 action 会先关再延迟打开）
-      const isSheetAction = ["act-add", "act-share"].includes(item.key);
+      const isSheetAction = ["act-add", "act-share", "act-memorial"].includes(item.key);
       if (!isSheetAction) setCommandOpen(false);
       item.run();
     } else {

@@ -25,6 +25,10 @@ export const EVENT = {
     creators: "218 创摊 + 57 原创游戏",
     wantToGo: "215,437"
   },
+  archived: true,
+  archiveVersion: "0.2.33-final",
+  closedDate: "2026-12-27",
+  archivedAt: "2026-12-29",
   lastVerified: "2026-12-26",
   routeModelUpdated: "2026-12-25",
   timezoneNote: "所有时间均为北京时间（UTC+8）"
@@ -83,12 +87,13 @@ export function getCountdown(now: Date = new Date()): CountdownState {
       days: 0
     };
   }
+  const daysSinceEnd = Math.max(0, Math.floor((t - end.getTime()) / day));
   return {
     phase: "ended",
-    label: "CP33 已结束",
-    big: "END",
-    detail: "薪火相传，我们下一届见",
-    days: 0
+    label: "已圆满闭幕 · 终版归档",
+    big: "终版",
+    detail: "2026.12.26–27 · 薪火相传，我们下一届见",
+    days: daysSinceEnd
   };
 }
 
@@ -328,9 +333,35 @@ export const EVENT_TIMELINE: TimelineItem[] = [
     title: "COMICUP 33 开展",
     detail: "VIP 参考入场 9:40，普通票 10:00，最晚入场 16:00，闭馆 17:00。官方 12/26 00:39 确认《野火梦游》12/26 14:00–15:00 线下放映取消（按 12/23 排期 8号馆 CPG01）；其余放映与 12/27 映后分享会（《地心鹿语》《天下第一剑》）未见取消公告，以现场为准。",
     tone: "teal",
-    status: "now"
+    status: "done"
+  },
+  {
+    date: "12.27",
+    weekday: "周日 17:00",
+    title: "COMICUP 33 圆满闭幕 · 循火终版归档",
+    detail: "两日冬日盛会落下帷幕。循火 v0.2.33-final 封存全展 10,148 同人摊位、225 企业展位、219 一级分区与官方单馆原图，作为离线数字馆藏长期留存。",
+    tone: "gold",
+    status: "done"
   }
 ];
+
+export const POST_EVENT_TIPS = [
+  {
+    icon: "search",
+    title: "反查摊位与蹲通贩",
+    detail: "「找摊」仍保留全部 10,148 同人摊位与 225 企业展位，支持双向别名搜索与摊位号反查，方便展后认领太太与关注通贩。"
+  },
+  {
+    icon: "award",
+    title: "复盘打卡与纪念回执",
+    detail: "在「行程」中给去过的站点点亮「已逛」打卡，一键在本地离线生成 CP33 参展纪念回执 PNG 长图与战报文字。"
+  },
+  {
+    icon: "download",
+    title: "备份本地路书与清单",
+    detail: "行程、打卡与预算均保存在当前浏览器。可在「分享 / 导出」下载 JSON 备份，作为你的 CP33 数字参展存档。"
+  }
+] as const;
 
 export const ENTRY_RULES = [
   {

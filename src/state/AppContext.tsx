@@ -25,13 +25,16 @@ import {
   CHECKLIST_STORAGE_KEY,
   THEME_STORAGE_KEY,
   extractShareFromHash,
-  loadStoredTrip,
+  loadStoredTrips,
+  sanitizeStoredTrips,
   sanitizeTrip,
-  saveStoredTrip
+  saveStoredTrips,
+  type StoredTripsByDay
 } from "../lib/trip";
 import type { ToastData } from "../components/Overlay";
 import type {
   ArrivalMode,
+  AttendMode,
   Category,
   ChecklistState,
   Crowd,
@@ -96,6 +99,7 @@ export interface AddCustomStopInput {
   sourceUrl?: string;
   window?: TimeWindow | null;
   hot?: boolean;
+  visited?: boolean;
   isTour?: boolean;
   tourBoothCount?: number;
   tourSpan?: string;
@@ -117,6 +121,7 @@ export interface UpdateStopPatch {
   gx?: number;
   gy?: number;
   hot?: boolean;
+  visited?: boolean;
   isTour?: boolean;
   tourBoothCount?: number;
   tourSpan?: string;
@@ -128,7 +133,12 @@ interface AppContextValue {
   resolvedTheme: "light" | "dark";
 
   trip: TripState;
+  tripsByDay: Record<DayId, TripState>;
+  attendMode: AttendMode;
+  setAttendMode: (mode: AttendMode) => void;
+  dayStopCounts: Record<DayId, number>;
   plan: RoutePlan;
+  plansByDay: Record<DayId, RoutePlan>;
   optimizing: boolean;
   setDay: (day: DayId) => void;
   setTicket: (ticket: TicketId) => void;
@@ -153,11 +163,15 @@ interface AppContextValue {
   addPoi: (poiId: string) => void;
   addCustomStop: (input: AddCustomStopInput) => string;
   updateStop: (uid: string, patch: UpdateStopPatch) => void;
+  updateStopForDay: (day: DayId, uid: string, patch: UpdateStopPatch) => void;
   toggleHot: (uid: string) => void;
+  toggleVisited: (uid: string) => void;
   removeStop: (uid: string) => void;
   clearStops: () => void;
   loadSample: () => void;
+  copyDayTrip: (from: DayId, to: DayId) => void;
   importTrip: (raw: unknown) => boolean;
+  importTripsStore: (raw: unknown) => boolean;
   pendingShare: TripState | null;
   applyPendingShare: (mode: "replace" | "merge") => void;
   dismissPendingShare: () => void;
@@ -195,6 +209,10 @@ interface AppContextValue {
   shareOpen: boolean;
   openShare: () => void;
   closeShare: () => void;
+
+  memorialOpen: boolean;
+  openMemorial: () => void;
+  closeMemorial: () => void;
 
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
@@ -254,24 +272,56 @@ function readThemePref(): ThemePref {
   return "system";
 }
 
-function orderedSample() {
-  const trip = createSampleTrip();
+function orderedSample(day: DayId = "day1") {
+  const trip = createSampleTrip(day);
   trip.stops = optimizeStopOrder(trip.stops, trip.orderMode, trip.origin, trip);
   return trip;
 }
 
-function loadInitialTrip(): { trip: TripState; pendingShare: TripState | null; autoImportedShare: boolean } {
-  const stored = loadStoredTrip();
+function loadInitialTrips(): { store: StoredTripsByDay; pendingShare: TripState | null; autoImportedShare: boolean } {
+  const base: StoredTripsByDay = loadStoredTrips() ?? {
+    activeDay: "day1",
+    attendMode: "day1",
+    days: {
+      day1: createEmptyTrip("day1"),
+      day2: createEmptyTrip("day2")
+    }
+  };
   if (typeof window !== "undefined") {
     const shared = extractShareFromHash(window.location.hash);
     if (shared) {
-      if (stored && stored.stops.length > 0 && !stored.isSample) {
-        return { trip: stored, pendingShare: shared, autoImportedShare: false };
+      const targetDay: DayId = shared.day === "day2" ? "day2" : "day1";
+      const otherDay: DayId = targetDay === "day1" ? "day2" : "day1";
+      const existing = base.days[targetDay];
+      const other = base.days[otherDay];
+      const nextAttendMode: AttendMode =
+        other.stops.length > 0 && !other.isSample
+          ? "both"
+          : base.attendMode === "both"
+            ? "both"
+            : targetDay;
+      if (existing.stops.length > 0 && !existing.isSample) {
+        return {
+          store: { ...base, activeDay: targetDay, attendMode: nextAttendMode },
+          pendingShare: { ...shared, day: targetDay },
+          autoImportedShare: false
+        };
       }
-      return { trip: shared, pendingShare: null, autoImportedShare: true };
+      return {
+        store: {
+          activeDay: targetDay,
+          attendMode: nextAttendMode,
+          days: {
+            ...base.days,
+            [targetDay]: { ...shared, day: targetDay }
+          }
+        },
+        pendingShare: null,
+        autoImportedShare: true
+      };
     }
   }
-  return { trip: stored ?? createEmptyTrip(), pendingShare: null, autoImportedShare: false };
+  return { store: base, pendingShare: null, autoImportedShare: false };
 }
 
 function loadChecklist(): ChecklistState {
@@ -378,10 +428,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  /* Trip */
-  const initialRef = useRef<{ trip: TripState; pendingShare: TripState | null; autoImportedShare: boolean } | null>(null);
-  if (!initialRef.current) initialRef.current = loadInitialTrip();
-  const [trip, setTripState] = useState<TripState>(() => initialRef.current!.trip);
+  /* Trip (Day 1 / Day 2 互相隔离) */
+  const initialRef = useRef<{ store: StoredTripsByDay; pendingShare: TripState | null; autoImportedShare: boolean } | null>(null);
+  if (!initialRef.current) initialRef.current = loadInitialTrips();
+  const [tripStore, setTripStore] = useState<StoredTripsByDay>(() => initialRef.current!.store);
+  const trip = tripStore.days[tripStore.activeDay];
+  const dayStopCounts = useMemo<Record<DayId, number>>(
+    () => ({
+      day1: tripStore.days.day1.stops.length,
+      day2: tripStore.days.day2.stops.length
+    }),
+    [tripStore.days.day1.stops.length, tripStore.days.day2.stops.length]
+  );
+  const setTripState = useCallback((updater: TripState | ((prev: TripState) => TripState)) => {
+    setTripStore((store) => {
+      const activeDay = store.activeDay;
+      const prev = store.days[activeDay];
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      if (next === prev) return store;
+      return {
+        ...store,
+        days: {
+          ...store.days,
+          [activeDay]: { ...next, day: activeDay }
+        }
+      };
+    });
+  }, []);
   const [pendingShare, setPendingShare] = useState<TripState | null>(() => initialRef.current!.pendingShare);
   const [optimizing, setOptimizing] = useState(false);
   const optimizeTimer = useRef<number | null>(null);
@@ -395,11 +468,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!alive || blocks.length === 0) return;
         registerIndoorBlocks(blocks);
         setIndoorNavVer((v) => v + 1);
-        setTripState((prev) =>
-          prev.orderMode === "custom" || prev.stops.length < 2
-            ? prev
-            : { ...prev, stops: optimizeStopOrder(prev.stops, prev.orderMode, prev.origin, prev) }
-        );
+        setTripStore((store) => {
+          const optimizeOne = (t: TripState) =>
+            t.orderMode === "custom" || t.stops.length < 2
+              ? t
+              : { ...t, stops: optimizeStopOrder(t.stops, t.orderMode, t.origin, t) };
+          const nextD1 = optimizeOne(store.days.day1);
+          const nextD2 = optimizeOne(store.days.day2);
+          if (nextD1 === store.days.day1 && nextD2 === store.days.day2) return store;
+          return { ...store, days: { day1: nextD1, day2: nextD2 } };
+        });
       })
       .catch(() => {});
     return () => {
@@ -426,8 +504,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [showToast]);
 
   useEffect(() => {
-    saveStoredTrip(trip);
-  }, [trip]);
+    saveStoredTrips(tripStore);
+  }, [tripStore]);
 
   useEffect(
     () => () => {
@@ -436,41 +514,94 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const plan = useMemo(
-    () =>
-      scheduleRoute(trip.stops, {
-        ticket: trip.ticket,
-        queueMin: trip.queueMin,
-        crowd: trip.crowd,
-        origin: trip.origin,
-        avoidCrowd: trip.avoidCrowd,
-        coser: trip.coser,
-        exitMode: trip.exitMode,
-        arrivalMode: trip.arrivalMode,
-        arrivalMin: trip.arrivalMin,
-        departureMode: trip.departureMode,
-        exitOrigin: trip.exitOrigin
-      }),
-    [
-      trip.stops,
-      trip.ticket,
-      trip.queueMin,
-      trip.crowd,
-      trip.origin,
-      trip.avoidCrowd,
-      trip.coser,
-      trip.exitMode,
-      trip.arrivalMode,
-      trip.arrivalMin,
-      trip.departureMode,
-      trip.exitOrigin,
-      indoorNavVer
-    ]
+  const planDay1 = useMemo(
+    () => {
+      const t = tripStore.days.day1;
+      return scheduleRoute(t.stops, {
+        ticket: t.ticket,
+        queueMin: t.queueMin,
+        crowd: t.crowd,
+        origin: t.origin,
+        avoidCrowd: t.avoidCrowd,
+        coser: t.coser,
+        exitMode: t.exitMode,
+        arrivalMode: t.arrivalMode,
+        arrivalMin: t.arrivalMin,
+        departureMode: t.departureMode,
+        exitOrigin: t.exitOrigin
+      });
+    },
+    [tripStore.days.day1, indoorNavVer]
   );
 
-  const setDay = useCallback((day: DayId) => {
-    setTripState((prev) => ({ ...prev, day }));
-  }, []);
+  const planDay2 = useMemo(
+    () => {
+      const t = tripStore.days.day2;
+      return scheduleRoute(t.stops, {
+        ticket: t.ticket,
+        queueMin: t.queueMin,
+        crowd: t.crowd,
+        origin: t.origin,
+        avoidCrowd: t.avoidCrowd,
+        coser: t.coser,
+        exitMode: t.exitMode,
+        arrivalMode: t.arrivalMode,
+        arrivalMin: t.arrivalMin,
+        departureMode: t.departureMode,
+        exitOrigin: t.exitOrigin
+      });
+    },
+    [tripStore.days.day2, indoorNavVer]
+  );
+
+  const plansByDay = useMemo<Record<DayId, RoutePlan>>(
+    () => ({ day1: planDay1, day2: planDay2 }),
+    [planDay1, planDay2]
+  );
+  const plan = plansByDay[tripStore.activeDay];
+
+  const setAttendMode = useCallback(
+    (mode: AttendMode) => {
+      const otherDay: DayId = mode === "day1" ? "day2" : "day1";
+      const targetEmpty = mode !== "both" && tripStore.days[mode].stops.length === 0;
+      const otherCount = mode !== "both" ? tripStore.days[otherDay].stops.length : 0;
+      setTripStore((store) => ({
+        ...store,
+        attendMode: mode,
+        activeDay: mode === "both" ? store.activeDay : mode
+      }));
+      if (mode === "both") {
+        showToast("已设为两天都去（12.26 & 12.27 独立排线 · 预算合并）", { tone: "info" });
+      } else if (targetEmpty && otherCount > 0) {
+        const tStr = mode === "day1" ? "12.26" : "12.27";
+        const oStr = otherDay === "day1" ? "12.26" : "12.27";
+        showToast(`已设为仅参展 ${tStr}（原 ${oStr} 的 ${otherCount} 个站点仍完整保留）`, { tone: "info" });
+      } else if (mode === "day1") {
+        showToast("已设为仅参展 Day 1（12.26）", { tone: "info" });
+      } else {
+        showToast("已设为仅参展 Day 2（12.27）", { tone: "info" });
+      }
+    },
+    [showToast, tripStore.days]
+  );
+
+  const setDay = useCallback(
+    (day: DayId) => {
+      setTripStore((store) =>
+        store.activeDay === day && (store.attendMode === "both" || store.attendMode === day)
+          ? store
+          : {
+              ...store,
+              activeDay: day,
+              attendMode: store.attendMode === "both" ? "both" : day
+            }
+      );
+      showToast(day === "day1" ? "已切换到 Day 1（12.26）独立行程" : "已切换到 Day 2（12.27）独立行程", {
+        tone: "info"
+      });
+    },
+    [showToast]
+  );
   const setTicket = useCallback((ticket: TicketId) => {
     setTripState((prev) => {
       const next = { ...prev, ticket };
@@ -803,43 +934,65 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [showToast]
   );
 
-  const updateStop = useCallback((uid: string, patch: UpdateStopPatch) => {
-    setTripState((prev) => {
-      let needsReorder = false;
-      const stops = prev.stops.map((s) => {
-        if (s.uid !== uid) return s;
-        const next: Stop = { ...s, ...patch };
-        if ("window" in patch) next.window = patch.window ?? null;
-        if ("budget" in patch) next.budget = patch.budget ?? null;
-        if (next.hall === "TBD") {
-          next.u = undefined;
-          next.v = undefined;
-        } else if (("hall" in patch || "block" in patch) && patch.u === undefined) {
-          const anchor = resolveBlockAnchor(next.block, next.poiId ?? next.uid);
-          next.u = anchor.u;
-          next.v = anchor.v;
-        }
-        if ("hall" in patch || "block" in patch || "v" in patch) needsReorder = true;
-        if (("priority" in patch || "hot" in patch) && prev.orderMode === "priority") needsReorder = true;
-        if ("u" in patch && prev.orderMode !== "custom") needsReorder = true;
-        // 停留或时间窗变化会改变离场时间；参考离场模式下跨过 15:00 可能换出口，需要重排
-        if (
-          ("dwellMin" in patch || "window" in patch) &&
-          prev.exitMode === "reference" &&
-          prev.orderMode === "distance"
-        )
-          needsReorder = true;
-        return next;
-      });
-      const placed = stops.filter((s) => s.hall !== "TBD");
-      const unplaced = stops.filter((s) => s.hall === "TBD");
-      const ordered =
-        needsReorder && prev.orderMode !== "custom"
-          ? optimizeStopOrder(stops, prev.orderMode, prev.origin, prev)
-          : [...placed, ...unplaced];
-      return { ...prev, stops: ordered, isSample: false };
+  const applyStopPatchToTrip = useCallback((prev: TripState, uid: string, patch: UpdateStopPatch): TripState => {
+    let needsReorder = false;
+    const stops = prev.stops.map((s) => {
+      if (s.uid !== uid) return s;
+      const next: Stop = { ...s, ...patch };
+      if ("window" in patch) next.window = patch.window ?? null;
+      if ("budget" in patch) next.budget = patch.budget ?? null;
+      if (next.hall === "TBD") {
+        next.u = undefined;
+        next.v = undefined;
+      } else if (("hall" in patch || "block" in patch) && patch.u === undefined) {
+        const anchor = resolveBlockAnchor(next.block, next.poiId ?? next.uid);
+        next.u = anchor.u;
+        next.v = anchor.v;
+      }
+      if ("hall" in patch || "block" in patch || "v" in patch) needsReorder = true;
+      if (("priority" in patch || "hot" in patch) && prev.orderMode === "priority") needsReorder = true;
+      if ("u" in patch && prev.orderMode !== "custom") needsReorder = true;
+      // 停留或时间窗变化会改变离场时间；参考离场模式下跨过 15:00 可能换出口，需要重排
+      if (
+        ("dwellMin" in patch || "window" in patch) &&
+        prev.exitMode === "reference" &&
+        prev.orderMode === "distance"
+      )
+        needsReorder = true;
+      return next;
     });
+    const placed = stops.filter((s) => s.hall !== "TBD");
+    const unplaced = stops.filter((s) => s.hall === "TBD");
+    const ordered =
+      needsReorder && prev.orderMode !== "custom"
+        ? optimizeStopOrder(stops, prev.orderMode, prev.origin, prev)
+        : [...placed, ...unplaced];
+    return { ...prev, stops: ordered, isSample: false };
   }, []);
+
+  const updateStopForDay = useCallback(
+    (day: DayId, uid: string, patch: UpdateStopPatch) => {
+      setTripStore((store) => {
+        const prev = store.days[day];
+        if (!prev.stops.some((s) => s.uid === uid)) return store;
+        return {
+          ...store,
+          days: {
+            ...store.days,
+            [day]: { ...applyStopPatchToTrip(prev, uid, patch), day }
+          }
+        };
+      });
+    },
+    [applyStopPatchToTrip]
+  );
+
+  const updateStop = useCallback(
+    (uid: string, patch: UpdateStopPatch) => {
+      setTripState((prev) => applyStopPatchToTrip(prev, uid, patch));
+    },
+    [applyStopPatchToTrip, setTripState]
+  );
 
   const toggleHot = useCallback(
     (uid: string) => {
@@ -883,6 +1036,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     },
     [showToast, trip.stops, trip.orderMode]
+  );
+
+  const toggleVisited = useCallback(
+    (uid: string) => {
+      const target = trip.stops.find((s) => s.uid === uid);
+      if (!target) return;
+      const nextVisited = !target.visited;
+      setTripState((prev) => ({
+        ...prev,
+        stops: prev.stops.map((s) =>
+          s.uid !== uid ? s : { ...s, visited: nextVisited ? true : undefined }
+        ),
+        isSample: false
+      }));
+      showToast(nextVisited ? `已打卡：${target.name}` : `已取消打卡：${target.name}`, {
+        tone: nextVisited ? "success" : "info"
+      });
+    },
+    [showToast, trip.stops]
   );
 
   const removeStop = useCallback(
@@ -939,18 +1111,112 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [showToast]);
 
   const loadSample = useCallback(() => {
-    const sample = orderedSample();
-    setTripState(sample);
+    setTripStore((store) => {
+      const sample = orderedSample(store.activeDay);
+      return {
+        ...store,
+        days: { ...store.days, [store.activeDay]: sample }
+      };
+    });
     showToast("已载入示例行程（7 个终宣实测官方展位与活动）", { tone: "success" });
   }, [showToast]);
+
+  const copyDayTrip = useCallback(
+    (from: DayId, to: DayId) => {
+      if (from === to) return;
+      let previous: TripState | null = null;
+      let copiedCount = 0;
+      setTripStore((store) => {
+        const src = store.days[from];
+        previous = store.days[to];
+        copiedCount = src.stops.length;
+        const fromLabel = from === "day1" ? "Day 1" : "Day 2";
+        const toLabel = to === "day1" ? "Day 1" : "Day 2";
+        const isDefaultTitle =
+          src.title === "我的 CP33 路线" ||
+          src.title === "我的 CP33 一日路线" ||
+          src.title.includes(`CP33 ${fromLabel}`);
+        const nextTitle = isDefaultTitle ? `我的 CP33 ${toLabel} 路线` : src.title;
+        const clonedStops = src.stops.map((s) => ({ ...s, uid: makeUid("stop") }));
+        return {
+          ...store,
+          activeDay: to,
+          days: {
+            ...store.days,
+            [to]: {
+              ...src,
+              day: to,
+              title: nextTitle,
+              stops: clonedStops,
+              isSample: false
+            }
+          }
+        };
+      });
+      const fromShort = from === "day1" ? "12.26" : "12.27";
+      const toShort = to === "day1" ? "12.26" : "12.27";
+      showToast(`已复制 ${fromShort} 的 ${copiedCount} 个站点到 ${toShort}`, {
+        tone: "success",
+        actionLabel: "撤销",
+        onAction: () => {
+          const snap = previous;
+          if (!snap) return;
+          setTripStore((store) => ({
+            ...store,
+            activeDay: to,
+            days: { ...store.days, [to]: snap }
+          }));
+        }
+      });
+    },
+    [showToast]
+  );
+
+  const importTripsStore = useCallback(
+    (raw: unknown) => {
+      const next = sanitizeStoredTrips(raw);
+      if (!next) return false;
+      setTripStore({
+        ...next,
+        migratedFromV2: true,
+        days: {
+          day1: { ...next.days.day1, isSample: false },
+          day2: { ...next.days.day2, isSample: false }
+        }
+      });
+      showToast("已导入双日完整备份（12.26 & 12.27）", { tone: "success" });
+      return true;
+    },
+    [showToast]
+  );
 
   const importTrip = useCallback(
     (raw: unknown) => {
       const next = sanitizeTrip(raw);
       if (!next) return false;
       next.isSample = false;
-      setTripState(next);
-      showToast("已导入行程", { tone: "success" });
+      const targetDay: DayId = next.day === "day2" ? "day2" : "day1";
+      const otherDay: DayId = targetDay === "day1" ? "day2" : "day1";
+      setTripStore((store) => {
+        const other = store.days[otherDay];
+        const nextAttendMode: AttendMode =
+          other.stops.length > 0 && !other.isSample
+            ? "both"
+            : store.attendMode === "both"
+              ? "both"
+              : targetDay;
+        return {
+          activeDay: targetDay,
+          attendMode: nextAttendMode,
+          days: {
+            ...store.days,
+            [targetDay]: { ...next, day: targetDay }
+          }
+        };
+      });
+      showToast(targetDay === "day1" ? "已导入至 Day 1（12.26）行程" : "已导入至 Day 2（12.27）行程", {
+        tone: "success"
+      });
       return true;
     },
     [showToast]
@@ -959,24 +1225,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const applyPendingShare = useCallback(
     (mode: "replace" | "merge") => {
       if (!pendingShare) return;
+      const targetDay: DayId = pendingShare.day === "day2" ? "day2" : "day1";
+      const otherDay: DayId = targetDay === "day1" ? "day2" : "day1";
+      const dayLabel = targetDay === "day1" ? "Day 1（12.26）" : "Day 2（12.27）";
       if (mode === "replace") {
         let previous: TripState | null = null;
-        setTripState((prev) => {
-          previous = prev;
-          return { ...pendingShare, isSample: false };
+        setTripStore((store) => {
+          previous = store.days[targetDay];
+          const other = store.days[otherDay];
+          const nextAttendMode: AttendMode =
+            other.stops.length > 0 && !other.isSample
+              ? "both"
+              : store.attendMode === "both"
+                ? "both"
+                : targetDay;
+          return {
+            activeDay: targetDay,
+            attendMode: nextAttendMode,
+            days: {
+              ...store.days,
+              [targetDay]: { ...pendingShare, day: targetDay, isSample: false }
+            }
+          };
         });
         setPendingShare(null);
-        showToast("已替换为分享行程", {
+        showToast(`已替换 ${dayLabel} 行程`, {
           tone: "success",
           actionLabel: "撤销",
           onAction: () => {
-            if (previous) setTripState(previous);
+            const snap = previous;
+            if (!snap) return;
+            setTripStore((store) => ({
+              ...store,
+              activeDay: targetDay,
+              days: { ...store.days, [targetDay]: snap }
+            }));
           }
         });
         return;
       }
       let addedCount = 0;
-      setTripState((prev) => {
+      setTripStore((store) => {
+        const prev = store.days[targetDay];
+        const other = store.days[otherDay];
+        const nextAttendMode: AttendMode =
+          other.stops.length > 0 && !other.isSample
+            ? "both"
+            : store.attendMode === "both"
+              ? "both"
+              : targetDay;
         const seenPoi = new Set(prev.stops.map((s) => s.poiId).filter(Boolean));
         const seenCode = new Set(
           prev.stops
@@ -1001,13 +1298,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
           extras.push({ ...s, uid });
         }
         addedCount = extras.length;
-        if (extras.length === 0) return prev;
+        if (extras.length === 0) return { ...store, activeDay: targetDay, attendMode: nextAttendMode };
         const merged = [...prev.stops, ...extras];
         const nextStops = prev.orderMode === "custom" ? merged : optimizeStopOrder(merged, prev.orderMode, prev.origin, prev);
-        return { ...prev, stops: nextStops, isSample: false };
+        return {
+          activeDay: targetDay,
+          attendMode: nextAttendMode,
+          days: {
+            ...store.days,
+            [targetDay]: { ...prev, stops: nextStops, isSample: false }
+          }
+        };
       });
       setPendingShare(null);
-      showToast(addedCount > 0 ? `已合并 ${addedCount} 个新站点` : "分享中的站点均已存在", { tone: "success" });
+      showToast(
+        addedCount > 0 ? `已合并 ${addedCount} 个新站点到 ${dayLabel}` : `分享中的站点在 ${dayLabel} 均已存在`,
+        { tone: "success" }
+      );
     },
     [pendingShare, showToast]
   );
@@ -1142,6 +1449,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openAdd = useCallback(() => {
     setPoiDetailId(null);
     setEditStopUid(null);
+    setShareOpen(false);
+    setMemorialOpen(false);
     setAddOpen(true);
   }, []);
   const closeAdd = useCallback(() => setAddOpen(false), []);
@@ -1150,6 +1459,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openEditStop = useCallback((uid: string) => {
     setAddOpen(false);
     setPoiDetailId(null);
+    setShareOpen(false);
+    setMemorialOpen(false);
     setEditStopUid(uid);
   }, []);
   const closeEditStop = useCallback(() => setEditStopUid(null), []);
@@ -1158,6 +1469,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openPoiDetail = useCallback((id: string) => {
     setAddOpen(false);
     setEditStopUid(null);
+    setShareOpen(false);
+    setMemorialOpen(false);
     setPoiDetailId(id);
   }, []);
   const closePoiDetail = useCallback(() => setPoiDetailId(null), []);
@@ -1167,9 +1480,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPoiDetailId(null);
     setEditStopUid(null);
     setAddOpen(false);
+    setMemorialOpen(false);
     setShareOpen(true);
   }, []);
   const closeShare = useCallback(() => setShareOpen(false), []);
+
+  const [memorialOpen, setMemorialOpen] = useState(false);
+  const openMemorial = useCallback(() => {
+    setPoiDetailId(null);
+    setEditStopUid(null);
+    setAddOpen(false);
+    setShareOpen(false);
+    setMemorialOpen(true);
+  }, []);
+  const closeMemorial = useCallback(() => setMemorialOpen(false), []);
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [officialMapRequest, setOfficialMapRequest] = useState<{
@@ -1212,7 +1536,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setThemePref,
     resolvedTheme,
     trip,
+    tripsByDay: tripStore.days,
+    attendMode: tripStore.attendMode,
+    setAttendMode,
+    dayStopCounts,
     plan,
+    plansByDay,
     optimizing,
     setDay,
     setTicket,
@@ -1235,11 +1564,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addPoi,
     addCustomStop,
     updateStop,
+    updateStopForDay,
     toggleHot,
+    toggleVisited,
     removeStop,
     clearStops,
     loadSample,
+    copyDayTrip,
     importTrip,
+    importTripsStore,
     pendingShare,
     applyPendingShare,
     dismissPendingShare,
@@ -1267,6 +1600,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     shareOpen,
     openShare,
     closeShare,
+    memorialOpen,
+    openMemorial,
+    closeMemorial,
     commandOpen,
     setCommandOpen,
     officialMapRequest,

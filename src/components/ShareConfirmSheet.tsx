@@ -6,13 +6,14 @@ import { Button } from "./ui";
 export function ShareConfirmSheet() {
   const { pendingShare, trip, applyPendingShare, dismissPendingShare } = useApp();
   if (!pendingShare) return null;
+  const targetLabel = pendingShare.day === "day2" ? "Day 2 · 12.27" : "Day 1 · 12.26";
 
   return (
     <Sheet
       open={Boolean(pendingShare)}
       onClose={dismissPendingShare}
       title="检测到分享的行程"
-      subtitle="你当前已有本地保存的行程，请选择如何处理这份分享链接。"
+      subtitle={`你的 ${targetLabel} 已有本地保存的行程，请选择如何处理这份分享链接。`}
       size="sm"
     >
       <div className="space-y-4">
@@ -26,8 +27,9 @@ export function ShareConfirmSheet() {
                 {pendingShare.title || "CP33 分享行程"}
               </p>
               <p className="mt-1 text-[12.5px] font-medium text-on-surface-variant">
-                分享内容包含 <strong className="tabular text-on-surface">{pendingShare.stops.length}</strong> 个站点；
-                当前本地行程有 <strong className="tabular text-on-surface">{trip.stops.length}</strong> 个站点。
+                分享日期：<strong className="text-on-surface">{targetLabel}</strong>，包含{" "}
+                <strong className="tabular text-on-surface">{pendingShare.stops.length}</strong> 个站点；
+                当前该日本地行程有 <strong className="tabular text-on-surface">{trip.stops.length}</strong> 个站点。
               </p>
             </div>
           </div>
@@ -35,10 +37,10 @@ export function ShareConfirmSheet() {
 
         <div className="flex flex-col gap-2">
           <Button variant="filled" onClick={() => applyPendingShare("replace")}>
-            替换当前行程（可撤销）
+            替换 {targetLabel} 行程（可撤销）
           </Button>
           <Button variant="tonal" onClick={() => applyPendingShare("merge")}>
-            合并站点到当前行程
+            合并站点到 {targetLabel} 行程
           </Button>
           <Button variant="text" onClick={dismissPendingShare}>
             取消，保留当前行程

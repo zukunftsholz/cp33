@@ -1,7 +1,7 @@
 {
   "name": "cp33-route-planner",
   "private": true,
-  "version": "0.2.11",
+  "version": "0.2.33-final",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
